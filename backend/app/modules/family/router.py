@@ -39,7 +39,7 @@ def _ip(request: Request) -> str:
 
 
 async def _check_invite_rate(patient_id: uuid.UUID, ip: str) -> None:
-    s = await runtime_settings.get_many(
+    limits = await runtime_settings.get_many(
         "family.invite_max_per_patient",
         "family.invite_max_per_ip",
         "family.invite_window_seconds",
@@ -47,10 +47,10 @@ async def _check_invite_rate(patient_id: uuid.UUID, ip: str) -> None:
     rate_limit.enforce(
         "invite",
         (
-            (f"patient:{patient_id}", s["family.invite_max_per_patient"]),
-            (f"ip:{ip}", s["family.invite_max_per_ip"]),
+            (f"patient:{patient_id}", limits["family.invite_max_per_patient"]),
+            (f"ip:{ip}", limits["family.invite_max_per_ip"]),
         ),
-        s["family.invite_window_seconds"],
+        limits["family.invite_window_seconds"],
     )
 
 
@@ -66,9 +66,12 @@ async def _commit(session: Session) -> None:
 
 @router.get("/me", response_model=FamilyMeOut)
 async def family_me(
-    session: Session, me: CurrentPatient, names: DisplayNamesDep, _u: CanViewFamily
+    session: Session,
+    current_patient: CurrentPatient,
+    names: DisplayNamesDep,
+    _can_view: CanViewFamily,
 ) -> FamilyMeOut:
-    out = await build_overview(session, me, names)
+    out = await build_overview(session, current_patient, names)
     await session.commit()  # persiste las expiraciones perezosas
     return out
 
@@ -78,19 +81,21 @@ async def invite(
     body: InviteInput,
     request: Request,
     session: Session,
-    me: CurrentPatient,
+    current_patient: CurrentPatient,
     user: CanInviteFamily,
 ) -> InviteOutput:
     ip = _ip(request)
-    await _check_invite_rate(me.id, ip)
-    await service.invite(session, me, body.document_type, body.document_number)
+    await _check_invite_rate(current_patient.id, ip)
+    await service.invite(
+        session, current_patient, body.document_type, body.document_number
+    )
     await _commit(session)
     # Auditoria SIN el documento consultado ni si la persona existe.
     await audit.record(
         FAMILY_INVITE,
         actor=user,
         entity_type="patient",
-        entity_id=me.id,
+        entity_id=current_patient.id,
         after={"action": "invite"},
         ip=ip,
     )
@@ -102,10 +107,10 @@ async def accept_invitation(
     invitation_id: uuid.UUID,
     request: Request,
     session: Session,
-    me: CurrentPatient,
+    current_patient: CurrentPatient,
     user: CanRespondFamily,
 ) -> StatusOut:
-    inv = await service.accept(session, me, invitation_id)
+    inv = await service.accept(session, current_patient, invitation_id)
     await _commit(session)
     await audit.record(
         FAMILY_RESPOND,
@@ -123,10 +128,10 @@ async def reject_invitation(
     invitation_id: uuid.UUID,
     request: Request,
     session: Session,
-    me: CurrentPatient,
+    current_patient: CurrentPatient,
     user: CanRespondFamily,
 ) -> StatusOut:
-    inv = await service.reject(session, me, invitation_id)
+    inv = await service.reject(session, current_patient, invitation_id)
     await _commit(session)
     await audit.record(
         FAMILY_RESPOND,
@@ -144,10 +149,10 @@ async def cancel_invitation(
     invitation_id: uuid.UUID,
     request: Request,
     session: Session,
-    me: CurrentPatient,
+    current_patient: CurrentPatient,
     user: CanInviteFamily,
 ) -> StatusOut:
-    inv = await service.cancel(session, me, invitation_id)
+    inv = await service.cancel(session, current_patient, invitation_id)
     await _commit(session)
     await audit.record(
         FAMILY_INVITE,
@@ -165,10 +170,10 @@ async def put_share(
     member_patient_id: uuid.UUID,
     request: Request,
     session: Session,
-    me: CurrentPatient,
+    current_patient: CurrentPatient,
     user: CanManageFamily,
 ) -> StatusOut:
-    share = await service.share(session, me, member_patient_id)
+    share = await service.share(session, current_patient, member_patient_id)
     await _commit(session)
     await audit.record(
         FAMILY_MANAGE,
@@ -186,10 +191,10 @@ async def delete_share(
     member_patient_id: uuid.UUID,
     request: Request,
     session: Session,
-    me: CurrentPatient,
+    current_patient: CurrentPatient,
     user: CanManageFamily,
 ) -> Response:
-    revoked = await service.unshare(session, me, member_patient_id)
+    revoked = await service.unshare(session, current_patient, member_patient_id)
     await _commit(session)
     await audit.record(
         FAMILY_MANAGE,
@@ -204,15 +209,18 @@ async def delete_share(
 
 @router.post("/leave", response_model=StatusOut)
 async def leave_group(
-    request: Request, session: Session, me: CurrentPatient, user: CanManageFamily
+    request: Request,
+    session: Session,
+    current_patient: CurrentPatient,
+    user: CanManageFamily,
 ) -> StatusOut:
-    dissolved = await service.leave(session, me)
+    dissolved = await service.leave(session, current_patient)
     await _commit(session)
     await audit.record(
         FAMILY_MANAGE,
         actor=user,
         entity_type="patient",
-        entity_id=me.id,
+        entity_id=current_patient.id,
         after={"action": "leave", "dissolved": dissolved},
         ip=_ip(request),
     )
@@ -224,10 +232,10 @@ async def remove_member(
     patient_id: uuid.UUID,
     request: Request,
     session: Session,
-    me: CurrentPatient,
+    current_patient: CurrentPatient,
     user: CanManageFamily,
 ) -> Response:
-    await service.remove_member(session, me, patient_id)
+    await service.remove_member(session, current_patient, patient_id)
     await _commit(session)
     await audit.record(
         FAMILY_MANAGE,

@@ -20,7 +20,7 @@ INVITATION_STATUSES = ("pending", "accepted", "rejected", "cancelled", "expired"
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(v) for v in values)})"
+    return f"{column} IN ({', '.join(repr(value) for value in values)})"
 
 
 def _patient_fk() -> ForeignKey:

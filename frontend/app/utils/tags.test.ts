@@ -19,7 +19,7 @@ function sourceFiles(dir: string): string[] {
   })
 }
 
-const contractTags = new Set(permissions.modules.flatMap((m) => m.actions.map((a) => a.tag)))
+const contractTags = new Set(permissions.modules.flatMap((module) => module.actions.map((action) => action.tag)))
 
 describe('alineación de tags frontend ↔ backend (generated/permissions.json)', () => {
   it('todo tag literal del código fuente existe en el contrato', () => {
@@ -34,15 +34,15 @@ describe('alineación de tags frontend ↔ backend (generated/permissions.json)'
 
   it('todo tag asignable del contrato se usa en TAGS/SCREENS o está justificado en TAGS_WITHOUT_SCREEN', () => {
     const used = new Set<string>([
-      ...Object.values(TAGS).flatMap((m) => Object.values(m)),
-      ...SCREENS.flatMap((s) => (s.tag ? [s.tag] : [])),
+      ...Object.values(TAGS).flatMap((module) => Object.values(module)),
+      ...SCREENS.flatMap((screen) => (screen.tag ? [screen.tag] : [])),
       ...TAGS_WITHOUT_SCREEN
     ])
     expect(ALL_TAGS.filter((tag) => !used.has(tag)), 'tags nuevos del backend sin alinear en el frontend').toEqual([])
   })
 
   it('TAGS_WITHOUT_SCREEN solo contiene tags asignables del contrato que TAGS no usa', () => {
-    const inTags = new Set(Object.values(TAGS).flatMap((m) => Object.values(m)))
+    const inTags = new Set(Object.values(TAGS).flatMap((module) => Object.values(module)))
     for (const tag of TAGS_WITHOUT_SCREEN) {
       expect(ALL_TAGS).toContain(tag)
       expect(inTags.has(tag)).toBe(false)
@@ -50,11 +50,11 @@ describe('alineación de tags frontend ↔ backend (generated/permissions.json)'
   })
 
   it('los eventos de auditoría no son asignables ni tienen nombre de permiso', () => {
-    const events = permissions.modules.flatMap((m) => m.actions).filter((a) => !a.assignable)
+    const events = permissions.modules.flatMap((module) => module.actions).filter((action) => !action.assignable)
     expect(events.length).toBeGreaterThan(0)
-    for (const e of events) {
-      expect(ALL_TAGS).not.toContain(e.tag)
-      expect(PERMISSION_NAMES[e.tag]).toBeUndefined()
+    for (const event of events) {
+      expect(ALL_TAGS).not.toContain(event.tag)
+      expect(PERMISSION_NAMES[event.tag]).toBeUndefined()
     }
   })
 

@@ -26,8 +26,8 @@ export function useActivation() {
   /** Valida los campos del paso actual; avanza solo si todos son válidos. */
   async function next(): Promise<boolean> {
     const fields = ACTIVATION_STEPS[step.value]!.fields
-    const results = await Promise.all(fields.map((f) => form.validateField(f)))
-    if (!results.every((r) => r.valid)) return false
+    const results = await Promise.all(fields.map((field) => form.validateField(field)))
+    if (!results.every((result) => result.valid)) return false
     failure.value = null
     step.value = Math.min(step.value + 1, ACTIVATION_STEPS.length - 1)
     return true
@@ -38,7 +38,7 @@ export function useActivation() {
     step.value = Math.max(0, step.value - 1)
   }
 
-  const stepOfField = (field: string) => ACTIVATION_STEPS.findIndex((s) => (s.fields as readonly string[]).includes(field))
+  const stepOfField = (field: string) => ACTIVATION_STEPS.findIndex((step) => (step.fields as readonly string[]).includes(field))
 
   const submit = form.submit(async (values) => {
     failure.value = null
@@ -54,7 +54,7 @@ export function useActivation() {
         form.applyApiError(err)
         const unmet = passwordPolicyMessage(err, 'password', policy.value)
         if (unmet) form.setFieldError('password', unmet)
-        const firstBad = Object.keys(form.errors.value).map(stepOfField).filter((i) => i >= 0).sort()[0]
+        const firstBad = Object.keys(form.errors.value).map(stepOfField).filter((stepIndex) => stepIndex >= 0).sort()[0]
         if (firstBad !== undefined) step.value = firstBad
       }
       if (result.kind !== 'validation') {

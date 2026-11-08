@@ -6,20 +6,20 @@ const FB = 'fallback'
 
 describe('classifyActivationError', () => {
   it('400 -> mensaje neutro fijo (sin usar el del servidor)', () => {
-    const r = classifyActivationError(new LeoApiError(400, 'activation_failed', 'otro texto'), FB)
-    expect(r).toEqual({ kind: 'neutral', message: NEUTRAL_MESSAGE })
+    const failure = classifyActivationError(new LeoApiError(400, 'activation_failed', 'otro texto'), FB)
+    expect(failure).toEqual({ kind: 'neutral', message: NEUTRAL_MESSAGE })
   })
   it('422 -> validación', () => {
     expect(classifyActivationError(new LeoApiError(422, 'validation_error', 'Revisa'), FB).kind).toBe('validation')
   })
   it('429 -> espera por Retry-After', () => {
-    const r = classifyActivationError(new LeoApiError(429, 'rate_limited', 'x', null, 120), FB)
-    expect(r).toMatchObject({ kind: 'rate', retryAfterSeconds: 120 })
-    expect(r.message).toContain('2 minutos')
+    const failure = classifyActivationError(new LeoApiError(429, 'rate_limited', 'x', null, 120), FB)
+    expect(failure).toMatchObject({ kind: 'rate', retryAfterSeconds: 120 })
+    expect(failure.message).toContain('2 minutos')
   })
   it('409 -> recuperación con referencia', () => {
-    const r = classifyActivationError(new LeoApiError(409, 'activation_recovery', 'Código validado', { reference: 'abc123' }), FB)
-    expect(r).toEqual({ kind: 'recovery', reference: 'abc123', message: 'Código validado' })
+    const failure = classifyActivationError(new LeoApiError(409, 'activation_recovery', 'Código validado', { reference: 'abc123' }), FB)
+    expect(failure).toEqual({ kind: 'recovery', reference: 'abc123', message: 'Código validado' })
   })
   it('502 -> reintentar; red/desconocido -> fallback', () => {
     expect(classifyActivationError(new LeoApiError(502, 'upstream_unavailable', 'x'), FB).kind).toBe('retry')

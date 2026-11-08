@@ -117,7 +117,7 @@ def _client_ip(request: Request) -> str:
 
 
 async def _check_rate_limit(ip: str, doc_type: str, doc_number: str) -> None:
-    s = await runtime_settings.get_many(
+    limits = await runtime_settings.get_many(
         "activation.max_per_ip_doc",
         "activation.max_per_doc",
         "activation.max_per_ip",
@@ -127,11 +127,11 @@ async def _check_rate_limit(ip: str, doc_type: str, doc_number: str) -> None:
     rate_limit.enforce(
         "activation",
         (
-            (f"ipdoc:{ip}:{doc}", s["activation.max_per_ip_doc"]),
-            (f"doc:{doc}", s["activation.max_per_doc"]),
-            (f"ip:{ip}", s["activation.max_per_ip"]),
+            (f"ipdoc:{ip}:{doc}", limits["activation.max_per_ip_doc"]),
+            (f"doc:{doc}", limits["activation.max_per_doc"]),
+            (f"ip:{ip}", limits["activation.max_per_ip"]),
         ),
-        s["activation.window_seconds"],
+        limits["activation.window_seconds"],
     )
 
 
@@ -204,7 +204,7 @@ async def activate(
         # se trata como conflicto de cuenta.
         reason = (
             "leo_weak_password"
-            if any(d.get("field") == "password" for d in exc.details)
+            if any(detail.get("field") == "password" for detail in exc.details)
             else "leo_conflict"
         )
         raise await _recovery(

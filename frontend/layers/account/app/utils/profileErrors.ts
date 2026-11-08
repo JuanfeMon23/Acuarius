@@ -26,8 +26,8 @@ type FieldDetail = { field: string, message: string }
 
 function fieldDetails(details: unknown): FieldDetail[] {
   if (!Array.isArray(details)) return []
-  return details.filter((d): d is FieldDetail =>
-    Boolean(d) && typeof d.field === 'string' && typeof d.message === 'string' && d.message.length > 0)
+  return details.filter((detail): detail is FieldDetail =>
+    Boolean(detail) && typeof detail.field === 'string' && typeof detail.message === 'string' && detail.message.length > 0)
 }
 
 function common(err: LeoApiError): AccountFailure | null {
@@ -61,8 +61,8 @@ export function profileUpdateFailure(err: unknown): AccountFailure {
   }
   if (err.status === 422) {
     const fields: Record<string, string> = {}
-    for (const d of fieldDetails(err.details)) {
-      if (['first_name', 'last_name', 'email', 'current_password'].includes(d.field)) fields[d.field] ??= d.message
+    for (const detail of fieldDetails(err.details)) {
+      if (['first_name', 'last_name', 'email', 'current_password'].includes(detail.field)) fields[detail.field] ??= detail.message
     }
     if (Object.keys(fields).length) return failure({ fields })
     return failure({ form: 'Algunos datos no son válidos. Revisa los campos.' })
@@ -89,7 +89,7 @@ export function passwordFailure(err: unknown, policy: PasswordPolicy): AccountFa
     return failure({ fields: { new_password: 'La contraseña nueva debe ser distinta de la actual.' } })
   }
   if (err.code === 'weak_password') {
-    const messages = fieldDetails(err.details).map(d => d.message.replace(/\.$/, ''))
+    const messages = fieldDetails(err.details).map(detail => detail.message.replace(/\.$/, ''))
     return failure({
       fields: {
         new_password: messages.length

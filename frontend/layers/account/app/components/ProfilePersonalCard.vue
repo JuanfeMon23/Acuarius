@@ -19,7 +19,7 @@ const { secondsLeft, start } = useCountdown()
 const formEl = ref<HTMLFormElement | null>(null)
 const sessionsNotice = ref(false)
 
-const toValues = (p: AccountProfile): EditableProfile => ({ first_name: p.first_name, last_name: p.last_name, email: p.email })
+const toValues = (profile: AccountProfile): EditableProfile => ({ first_name: profile.first_name, last_name: profile.last_name, email: profile.email })
 
 const form = useZodForm(profileFormSchema(() => props.profile.email), {
   initialValues: () => ({ ...toValues(props.profile), current_password: '' })
@@ -40,13 +40,13 @@ async function focusFirstInvalid() {
   target?.focus()
 }
 
-function showFailure(f: AccountFailure) {
-  form.formError.value = f.form
-  for (const [field, message] of Object.entries(f.fields)) {
+function showFailure(failure: AccountFailure) {
+  form.formError.value = failure.form
+  for (const [field, message] of Object.entries(failure.fields)) {
     form.setFieldError(field as 'email' | 'current_password', message)
   }
-  if (f.clearCurrentPassword) form.setFieldValue('current_password', '', false)
-  if (f.rateLimited) start(f.retryAfterSeconds)
+  if (failure.clearCurrentPassword) form.setFieldValue('current_password', '', false)
+  if (failure.rateLimited) start(failure.retryAfterSeconds)
 }
 
 const onSubmit = form.submit(async () => {

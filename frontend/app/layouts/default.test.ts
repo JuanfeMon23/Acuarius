@@ -10,7 +10,7 @@ enableAutoUnmount(afterEach)
 async function menuLabels(tags: string[]) {
   signInWith(tags)
   const wrapper = await mountSuspended(DefaultLayout)
-  return wrapper.findAll('nav a').map((a) => a.text()).filter((t) => ['Mis resultados', 'Mi familia', 'Mi perfil', 'Ajustes'].includes(t))
+  return wrapper.findAll('nav a').map((anchor) => anchor.text()).filter((label) => ['Mis resultados', 'Mi familia', 'Mi perfil', 'Ajustes'].includes(label))
 }
 
 describe('menú lateral por permiso', () => {

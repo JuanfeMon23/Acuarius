@@ -27,12 +27,12 @@ export const TAGS = {
  */
 export const TAGS_WITHOUT_SCREEN: readonly string[] = []
 
-const ACTIONS = permissions.modules.flatMap((m) => m.actions)
+const ACTIONS = permissions.modules.flatMap((module) => module.actions)
 
 /** Tags que se asignan a roles (excluye los eventos de auditoría). */
-export const ALL_TAGS: string[] = ACTIONS.filter((a) => a.assignable).map((a) => a.tag)
+export const ALL_TAGS: string[] = ACTIONS.filter((action) => action.assignable).map((action) => action.tag)
 
 /** Nombres legibles para el mensaje "No tienes permiso para: …" (derivados del contrato). */
 export const PERMISSION_NAMES: Record<string, string> = Object.fromEntries(
-  ACTIONS.filter((a) => a.assignable).map((a) => [a.tag, a.name])
+  ACTIONS.filter((action) => action.assignable).map((action) => [action.tag, action.name])
 )

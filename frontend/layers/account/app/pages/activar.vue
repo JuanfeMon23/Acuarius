@@ -129,7 +129,7 @@ useHead({ title: 'Activar mi cuenta' })
 
 const { form, step, failure, createdUsername, secondsLeft, policy, next, back, submit } = useActivation()
 const headingRef = ref<HTMLElement | null>(null)
-const documentOptions = DOCUMENT_TYPES.map((d) => ({ value: d.value, label: `${d.value} · ${d.label}` }))
+const documentOptions = DOCUMENT_TYPES.map((documentType) => ({ value: documentType.value, label: `${documentType.value} · ${documentType.label}` }))
 const today = new Date().toISOString().slice(0, 10)
 
 const alertVariant = computed(() => (failure.value?.kind === 'recovery' || failure.value?.kind === 'rate' ? 'warning' : 'danger'))

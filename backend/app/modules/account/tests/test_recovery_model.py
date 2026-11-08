@@ -17,13 +17,13 @@ NOW = datetime(2026, 10, 22, 12, 0, tzinfo=UTC)
 ROOT = Path(__file__).resolve().parents[4]
 
 
-def rec(**kw) -> ActivationRecovery:
+def rec(**overrides) -> ActivationRecovery:
     return ActivationRecovery(
-        reference=kw.pop("reference", uuid4().hex[:12]),
-        reason=kw.pop("reason", "leo_conflict"),
+        reference=overrides.pop("reference", uuid4().hex[:12]),
+        reason=overrides.pop("reason", "leo_conflict"),
         patient_document_type="CC",
         patient_document_number="123",
-        **kw,
+        **overrides,
     )
 
 

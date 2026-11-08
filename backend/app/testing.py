@@ -82,13 +82,13 @@ def leo(monkeypatch: pytest.MonkeyPatch) -> FakeLeo:
         fake.profile_calls.append({"token": token, **fields})
         if fake.fail_with:
             raise fake.fail_with
-        u = fake.user
-        assert u is not None
+        fake_user = fake.user
+        assert fake_user is not None
         return UserProfile(
-            first_name=fields.get("first_name") or u.first_name,
-            last_name=fields.get("last_name") or u.last_name,
-            email=fields.get("email") or u.email,
-            username=u.username,
+            first_name=fields.get("first_name") or fake_user.first_name,
+            last_name=fields.get("last_name") or fake_user.last_name,
+            email=fields.get("email") or fake_user.email,
+            username=fake_user.username,
         )
 
     async def change_user_password(token: str, current: str, new: str) -> None:
@@ -138,7 +138,14 @@ class FakeIncubus:
         }
 
     def owner_of(self, order_number: str) -> tuple[str, str] | None:
-        return next((k for k, v in self.orders.items() if order_number in v), None)
+        return next(
+            (
+                key
+                for key, order_numbers in self.orders.items()
+                if order_number in order_numbers
+            ),
+            None,
+        )
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -149,8 +156,13 @@ class FakeIncubus:
         if request.method == "POST" and path == f"{base}/activation/verify":
             if self.rate_limited:
                 return httpx.Response(429, json={"code": "rate_limited"})
-            b = json.loads(request.content)
-            key = (b["code"], b["document_type"], b["document_number"], b["birth_date"])
+            body = json.loads(request.content)
+            key = (
+                body["code"],
+                body["document_type"],
+                body["document_number"],
+                body["birth_date"],
+            )
             if key in self.codes and key not in self.consumed:
                 self.consumed.add(key)
                 return httpx.Response(200, json=self.codes[key])
@@ -165,7 +177,8 @@ class FakeIncubus:
                 200,
                 json={
                     "items": [
-                        {"order_number": n, "status": "finalizada"} for n in chunk
+                        {"order_number": number, "status": "finalizada"}
+                        for number in chunk
                     ],
                     "page": page,
                     "page_size": size,
@@ -277,7 +290,9 @@ async def client(
     app.dependency_overrides[get_leo_users] = lambda: users
     rate_limit.reset()
     transport = ASGITransport(app=app, client=("203.0.113.9", 5000))
-    async with AsyncClient(transport=transport, base_url="http://acuarius.test") as c:
-        yield c
+    async with AsyncClient(
+        transport=transport, base_url="http://acuarius.test"
+    ) as client:
+        yield client
     for dep in (get_session, get_recovery_sessions, get_incubus, get_leo_users):
         app.dependency_overrides.pop(dep, None)

@@ -55,7 +55,9 @@ class ActivationRecovery(UUIDv7PK, CreatedAt, Base):
     __tablename__ = "activation_recovery"
     __table_args__ = (
         CheckConstraint(
-            "reason IN ({})".format(", ".join(repr(r) for r in RECOVERY_REASONS)),
+            "reason IN ({})".format(
+                ", ".join(repr(recovery_reason) for recovery_reason in RECOVERY_REASONS)
+            ),
             name="reason_valid",
         ),
         CheckConstraint(

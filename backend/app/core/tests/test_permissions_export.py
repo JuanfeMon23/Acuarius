@@ -19,9 +19,9 @@ def test_check_flag_reports_misalignment(monkeypatch, tmp_path, capsys):
 
 def test_events_are_not_assignable():
     actions = {
-        a["tag"]: a["assignable"]
-        for m in export.build_contract()["modules"]
-        for a in m["actions"]
+        action["tag"]: action["assignable"]
+        for module in export.build_contract()["modules"]
+        for action in module["actions"]
     }
     assert actions["acuarius.settings.update"] is False
     assert actions["acuarius.account.activate"] is False

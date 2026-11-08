@@ -57,7 +57,7 @@ def body(code: str, message: str, details) -> dict:
     return {"code": code, "message": message, "details": details}
 
 
-def _app_error_handler(_r: Request, exc: AppError) -> JSONResponse:
+def _app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,
         content=body(exc.code, exc.message, exc.details),
@@ -65,11 +65,14 @@ def _app_error_handler(_r: Request, exc: AppError) -> JSONResponse:
     )
 
 
-def _validation_handler(_r: Request, exc: RequestValidationError) -> JSONResponse:
+def _validation_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
     # Solo campo y mensaje: nunca se devuelve el valor recibido (contrasenas, etc.).
     details = [
-        {"field": ".".join(str(p) for p in e["loc"][1:]), "message": e["msg"]}
-        for e in exc.errors()
+        {
+            "field": ".".join(str(part) for part in error["loc"][1:]),
+            "message": error["msg"],
+        }
+        for error in exc.errors()
     ]
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

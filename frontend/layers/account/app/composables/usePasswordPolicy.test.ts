@@ -32,14 +32,14 @@ describe('usePasswordPolicy', () => {
 
   it('si la carga falla o es un 429 se queda con la estricta y no lanza', async () => {
     get.mockRejectedValueOnce(new Error('red'))
-    const a = usePasswordPolicy()
+    const firstPolicy = usePasswordPolicy()
     await flushPromises()
-    expect(a.policy.value).toEqual(DEFAULT_PASSWORD_POLICY)
+    expect(firstPolicy.policy.value).toEqual(DEFAULT_PASSWORD_POLICY)
 
     get.mockRejectedValueOnce(new LeoApiError(429, 'rate_limited', 'x', null, 30))
-    const b = usePasswordPolicy()
+    const secondPolicy = usePasswordPolicy()
     await flushPromises()
-    expect(b.policy.value).toEqual(DEFAULT_PASSWORD_POLICY)
+    expect(secondPolicy.policy.value).toEqual(DEFAULT_PASSWORD_POLICY)
   })
 
   it('una respuesta con otra forma se ignora', async () => {

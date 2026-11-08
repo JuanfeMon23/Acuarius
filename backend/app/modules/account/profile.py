@@ -87,13 +87,13 @@ def _translate(exc: LeoError) -> AppError:
 
 
 async def _check_rate_limit(user: LeoUser) -> None:
-    s = await runtime_settings.get_many(
+    limits = await runtime_settings.get_many(
         "profile.max_per_user", "profile.window_seconds"
     )
     rate_limit.enforce(
         "profile",
-        ((f"user:{user.id}", s["profile.max_per_user"]),),
-        s["profile.window_seconds"],
+        ((f"user:{user.id}", limits["profile.max_per_user"]),),
+        limits["profile.window_seconds"],
     )
 
 
@@ -121,7 +121,9 @@ async def update_profile(
 ) -> ProfileOutput:
     await _check_rate_limit(user)
     changed = ",".join(
-        k for k in ("first_name", "last_name", "email") if getattr(body, k) is not None
+        field
+        for field in ("first_name", "last_name", "email")
+        if getattr(body, field) is not None
     )
     try:
         profile = await auth.client.update_user_profile(

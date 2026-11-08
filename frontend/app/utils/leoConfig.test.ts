@@ -15,7 +15,7 @@ describe('configuración de leo-client en Acuarius', () => {
   })
 
   it('registra /leo/callback, /activar pública y las demás con tag', () => {
-    const meta = (p: string) => (useRouter().resolve(p).meta as { leo?: { public?: boolean, tag?: string } }).leo
+    const meta = (path: string) => (useRouter().resolve(path).meta as { leo?: { public?: boolean, tag?: string } }).leo
     expect(useRouter().resolve('/leo/callback').matched.length).toBeGreaterThan(0)
     expect(meta('/activar')?.public).toBe(true)
     expect(meta('/resultados')?.tag).toBe('acuarius.results.view')

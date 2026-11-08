@@ -29,12 +29,17 @@ EXPECTED = {
 def test_registry_keys_ranges_and_security_flags():
     reg = runtime_settings.ACUARIUS_SETTINGS
     assert set(reg.keys()) == set(EXPECTED)
-    for key, (default, lo, hi, security) in EXPECTED.items():
-        d = reg.get(key)
-        assert (d.default, d.min, d.max, d.requires_security) == (
+    for key, (default, min_value, max_value, security) in EXPECTED.items():
+        definition = reg.get(key)
+        assert (
+            definition.default,
+            definition.min,
+            definition.max,
+            definition.requires_security,
+        ) == (
             default,
-            lo,
-            hi,
+            min_value,
+            max_value,
             security,
         ), key
 
@@ -79,7 +84,10 @@ async def test_settings_tables_have_no_foreign_keys_in_db(session):
             "('settings_history','changed_by'))"
         )
     )
-    assert {(t, c): d for t, c, d in cols.all()} == {
+    assert {
+        (table_name, column_name): definition
+        for table_name, column_name, definition in cols.all()
+    } == {
         ("settings", "updated_by"): "uuid",
         ("settings_history", "changed_by"): "uuid",
     }

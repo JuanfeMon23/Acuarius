@@ -14,8 +14,8 @@ class InviteInput(BaseModel):
 
     @field_validator("document_type", "document_number", mode="before")
     @classmethod
-    def _strip(cls, v: object) -> object:
-        return v.strip() if isinstance(v, str) else v
+    def _strip(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
 
 
 class InviteOutput(BaseModel):

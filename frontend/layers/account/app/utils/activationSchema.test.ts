@@ -26,17 +26,17 @@ const activationSchema = buildActivationSchema(() => policy)
 
 describe('activationSchema', () => {
   it('acepta datos válidos y normaliza código y usuario', () => {
-    const r = activationSchema.safeParse(valid)
-    expect(r.success).toBe(true)
-    if (r.success) {
-      expect(r.data.code).toBe('ABCDEFGHJK')
-      expect(r.data.username).toBe('ana.perez')
+    const result = activationSchema.safeParse(valid)
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.code).toBe('ABCDEFGHJK')
+      expect(result.data.username).toBe('ana.perez')
     }
   })
   const fails = (patch: object, path: string) => {
-    const r = activationSchema.safeParse({ ...valid, ...patch })
-    expect(r.success).toBe(false)
-    if (!r.success) expect(r.error.issues.map((i) => i.path[0])).toContain(path)
+    const result = activationSchema.safeParse({ ...valid, ...patch })
+    expect(result.success).toBe(false)
+    if (!result.success) expect(result.error.issues.map((issue) => issue.path[0])).toContain(path)
   }
   it('rechaza código incompleto o con caracteres inexistentes', () => {
     fails({ code: 'ABCDE' }, 'code')

@@ -40,28 +40,32 @@ def test_own_cookie_names():
 
 async def test_security_headers_and_no_store_everywhere(client):
     for path in ("/api/v1/results", "/nope", "/auth/me"):
-        h = (await client.get(path)).headers
-        assert h["cache-control"] == "no-store"
-        assert h["x-content-type-options"] == "nosniff"
-        assert h["x-frame-options"] == "DENY"
-        assert h["referrer-policy"] == "no-referrer"
-        assert "frame-ancestors 'none'" in h["content-security-policy"]
-        assert "max-age" in h["strict-transport-security"]
+        headers = (await client.get(path)).headers
+        assert headers["cache-control"] == "no-store"
+        assert headers["x-content-type-options"] == "nosniff"
+        assert headers["x-frame-options"] == "DENY"
+        assert headers["referrer-policy"] == "no-referrer"
+        assert "frame-ancestors 'none'" in headers["content-security-policy"]
+        assert "max-age" in headers["strict-transport-security"]
 
 
 async def test_error_format_and_no_input_echo(client):
-    r = await client.post(
+    response = await client.post(
         "/api/v1/account/activate", json={"password": "SuperSecreta1!"}
     )
-    assert r.status_code == 422
-    assert set(r.json()) == {"code", "message", "details"}
-    assert "SuperSecreta1!" not in r.text
+    assert response.status_code == 422
+    assert set(response.json()) == {"code", "message", "details"}
+    assert "SuperSecreta1!" not in response.text
 
 
 async def test_unauthenticated_error_uses_standard_format(client, leo):
     leo.user = None
-    r = await client.get("/api/v1/results")
-    assert r.status_code == 401 and set(r.json()) == {"code", "message", "details"}
+    response = await client.get("/api/v1/results")
+    assert response.status_code == 401 and set(response.json()) == {
+        "code",
+        "message",
+        "details",
+    }
 
 
 async def test_cors_is_closed(client):
@@ -78,7 +82,7 @@ async def test_cors_is_closed(client):
 
 
 def test_exact_api_surface():
-    paths = {x for x in app.openapi()["paths"] if x.startswith("/api")}
+    paths = {path for path in app.openapi()["paths"] if path.startswith("/api")}
     assert paths == {
         "/api/v1/account/activate",
         "/api/v1/account/me",
@@ -98,7 +102,10 @@ def test_exact_api_surface():
         "/api/v1/account/password-policy",
         "/api/v1/settings",
         "/api/v1/settings/{key}/history",
-        *(f"/api/v1/settings/{k}" for k in (d.key for d in ACUARIUS_SETTINGS)),
+        *(
+            f"/api/v1/settings/{key}"
+            for key in (definition.key for definition in ACUARIUS_SETTINGS)
+        ),
     }
 
 
@@ -124,8 +131,8 @@ async def test_service_client_retries_once_on_401_with_new_token():
         tokens=ServiceTokenProvider(_Creds()),
         transport=httpx.MockTransport(handler),
     )
-    r = await client.request("GET", "/x")
-    assert r.status_code == 200 and seen == ["Bearer tok-1", "Bearer tok-2"]
+    response = await client.request("GET", "/x")
+    assert response.status_code == 200 and seen == ["Bearer tok-1", "Bearer tok-2"]
     await client.request("GET", "/x")  # el token vigente se cachea
     assert seen[-1] == "Bearer tok-2"
     await client.aclose()
@@ -138,24 +145,24 @@ async def test_service_client_second_401_is_returned_not_looped():
         calls.append(1)
         return httpx.Response(401)
 
-    c = ServiceClient(
+    service_client = ServiceClient(
         "http://x.test",
         audience="leo",
         tokens=ServiceTokenProvider(_Creds()),
         transport=httpx.MockTransport(handler),
     )
-    assert (await c.request("GET", "/")).status_code == 401
+    assert (await service_client.request("GET", "/")).status_code == 401
     assert len(calls) == 2
-    await c.aclose()
+    await service_client.aclose()
 
 
 async def test_service_client_network_failure_is_upstream_error():
     def handler(request):
         raise httpx.ConnectError("boom")
 
-    c = ServiceClient(
+    service_client = ServiceClient(
         "http://x.test", audience="leo", transport=httpx.MockTransport(handler)
     )
     with pytest.raises(UpstreamError):
-        await c.request("GET", "/")
-    await c.aclose()
+        await service_client.request("GET", "/")
+    await service_client.aclose()

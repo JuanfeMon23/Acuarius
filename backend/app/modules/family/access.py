@@ -13,8 +13,8 @@ from app.modules.family.models import FamilyGroup, FamilyMembership, FamilyShare
 async def can_view(
     session: AsyncSession, viewer_id: uuid.UUID, owner_id: uuid.UUID
 ) -> bool:
-    mv = aliased(FamilyMembership)
-    mo = aliased(FamilyMembership)
+    viewer_membership = aliased(FamilyMembership)
+    owner_membership = aliased(FamilyMembership)
     query = select(
         exists()
         .where(
@@ -23,12 +23,12 @@ async def can_view(
             FamilyShare.revoked_at.is_(None),
             FamilyGroup.id == FamilyShare.group_id,
             FamilyGroup.dissolved_at.is_(None),
-            mv.group_id == FamilyShare.group_id,
-            mv.patient_id == FamilyShare.viewer_patient_id,
-            mv.status == "active",
-            mo.group_id == FamilyShare.group_id,
-            mo.patient_id == FamilyShare.owner_patient_id,
-            mo.status == "active",
+            viewer_membership.group_id == FamilyShare.group_id,
+            viewer_membership.patient_id == FamilyShare.viewer_patient_id,
+            viewer_membership.status == "active",
+            owner_membership.group_id == FamilyShare.group_id,
+            owner_membership.patient_id == FamilyShare.owner_patient_id,
+            owner_membership.status == "active",
         )
         .correlate(None)
     )

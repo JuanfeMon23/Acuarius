@@ -34,26 +34,28 @@ class IncubusDelivery:
     async def verify_activation(self, payload: dict[str, Any]) -> dict | None:
         """Datos del paciente si el codigo coincide (y queda consumido); `None`
         ante cualquier rechazo de verificacion (misma respuesta para todos)."""
-        r = await self._c.request("POST", f"{DELIVERY}/activation/verify", json=payload)
-        if r.status_code == 200:
-            return r.json()
-        if r.status_code == 429:
+        response = await self._c.request(
+            "POST", f"{DELIVERY}/activation/verify", json=payload
+        )
+        if response.status_code == 200:
+            return response.json()
+        if response.status_code == 429:
             raise RateLimitedError("Demasiados intentos. Inténtalo de nuevo más tarde.")
-        if r.status_code in (400, 404, 422):
+        if response.status_code in (400, 404, 422):
             return None
-        raise self._unexpected(r)
+        raise self._unexpected(response)
 
     async def list_orders(
         self, document_type: str, document_number: str, page: int, page_size: int
     ) -> dict:
-        r = await self._c.request(
+        response = await self._c.request(
             "GET",
             f"{DELIVERY}/patients/{_q(document_type)}/{_q(document_number)}/orders",
             params={"page": page, "page_size": page_size},
         )
-        if r.status_code == 200:
-            return r.json()
-        raise self._unexpected(r)
+        if response.status_code == 200:
+            return response.json()
+        raise self._unexpected(response)
 
     async def owns_order(
         self, document_type: str, document_number: str, order_number: str
@@ -71,24 +73,26 @@ class IncubusDelivery:
         return False
 
     async def get_order(self, order_number: str) -> dict | None:
-        r = await self._c.request("GET", f"{DELIVERY}/orders/{_q(order_number)}")
-        if r.status_code == 200:
-            return r.json()
-        if r.status_code == 404:
+        response = await self._c.request("GET", f"{DELIVERY}/orders/{_q(order_number)}")
+        if response.status_code == 200:
+            return response.json()
+        if response.status_code == 404:
             return None
-        raise self._unexpected(r)
+        raise self._unexpected(response)
 
     async def open_report(self, order_number: str) -> httpx.Response | None:
         """PDF como respuesta abierta (quien la recibe debe cerrarla)."""
-        r = await self._c.open_stream(
+        response = await self._c.open_stream(
             "GET", f"{DELIVERY}/orders/{_q(order_number)}/report.pdf"
         )
-        if r.status_code == 200 and "pdf" in r.headers.get("content-type", ""):
-            return r
-        await r.aclose()
-        if r.status_code == 404:
+        if response.status_code == 200 and "pdf" in response.headers.get(
+            "content-type", ""
+        ):
+            return response
+        await response.aclose()
+        if response.status_code == 404:
             return None
-        raise self._unexpected(r)
+        raise self._unexpected(response)
 
 
 def get_incubus() -> IncubusDelivery:

@@ -29,7 +29,12 @@ async def _settings_rows():
 
 
 def _find(body: dict, key: str) -> dict:
-    return next(s for g in body["groups"] for s in g["settings"] if s["key"] == key)
+    return next(
+        setting
+        for group in body["groups"]
+        for setting in group["settings"]
+        if setting["key"] == key
+    )
 
 
 def _put(client, key, value, version=1, reason="Prueba de ajuste"):
@@ -47,25 +52,31 @@ async def test_requires_login(client, leo):
 
 async def test_view_lists_groups_with_metadata(client, leo):
     leo.login({perms.SETTINGS_VIEW})
-    r = await client.get(API)
-    assert r.status_code == 200
-    body = r.json()
-    assert {g["group"] for g in body["groups"]} == {
+    response = await client.get(API)
+    assert response.status_code == 200
+    body = response.json()
+    assert {group["group"] for group in body["groups"]} == {
         "activation",
         "profile",
         "family",
         "results",
         "account",
     }
-    s = _find(body, SECURE)
-    assert (s["value"], s["default"], s["min"], s["max"], s["version"]) == (
+    setting = _find(body, SECURE)
+    assert (
+        setting["value"],
+        setting["default"],
+        setting["min"],
+        setting["max"],
+        setting["version"],
+    ) == (
         30,
         30,
         10,
         200,
         1,
     )
-    assert s["requires_security_permission"] is True
+    assert setting["requires_security_permission"] is True
     assert _find(body, PLAIN)["requires_security_permission"] is False
 
 
@@ -81,11 +92,15 @@ async def test_edit_needs_edit_permission(client, leo):
 
 async def test_edit_plain_setting_updates_value_audits_and_applies(client, leo):
     leo.login({perms.SETTINGS_EDIT})
-    r = await _put(client, PLAIN, 12)
-    assert r.status_code == 200
-    assert (r.json()["value"], r.json()["version"]) == (12, 2)
+    response = await _put(client, PLAIN, 12)
+    assert response.status_code == 200
+    assert (response.json()["value"], response.json()["version"]) == (12, 2)
     assert await runtime_settings.get(PLAIN) == 12
-    (event,) = [e for e in leo.events if e["action_tag"] == UPDATE_TAG]
+    (event,) = [
+        logged_event
+        for logged_event in leo.events
+        if logged_event["action_tag"] == UPDATE_TAG
+    ]
     assert UPDATE_TAG == "acuarius.settings.update"
     assert event["entity_id"] == PLAIN and event["reason"] == "Prueba de ajuste"
     assert event["changes"]["value"] == {"before": 10, "after": 12}
@@ -98,8 +113,8 @@ async def test_security_setting_needs_edit_security_too(client, leo):
     leo.login({perms.SETTINGS_EDIT_SECURITY})
     assert (await _put(client, SECURE, 40)).status_code == 403  # falta edit
     leo.login({perms.SETTINGS_EDIT, perms.SETTINGS_EDIT_SECURITY})
-    r = await _put(client, SECURE, 40)
-    assert r.status_code == 200 and r.json()["value"] == 40
+    response = await _put(client, SECURE, 40)
+    assert response.status_code == 200 and response.json()["value"] == 40
 
 
 async def test_validation_errors_are_readable(client, leo):
@@ -115,9 +130,9 @@ async def test_validation_errors_are_readable(client, leo):
 async def test_history_lists_changes(client, leo):
     leo.login({perms.SETTINGS_VIEW, perms.SETTINGS_EDIT})
     await _put(client, PLAIN, 12)
-    r = await client.get(f"{API}/{PLAIN}/history")
-    assert r.status_code == 200
-    items = r.json()["items"]
+    response = await client.get(f"{API}/{PLAIN}/history")
+    assert response.status_code == 200
+    items = response.json()["items"]
     assert items[0]["new_value"] == 12 and items[0]["old_value"] == 10
     assert items[0]["changed_by"] == str(leo.user.id)
     assert (await client.get(f"{API}/no.existe/history")).status_code == 404

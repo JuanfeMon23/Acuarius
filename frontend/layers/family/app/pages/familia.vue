@@ -11,29 +11,29 @@
       </ul>
     </UiAlert>
 
-    <div v-if="f.error.value" class="space-y-3">
-      <UiAlert variant="danger" title="No pudimos cargar tu grupo familiar" :message="f.error.value" />
-      <UiButton variant="secondary" @click="f.load()">Intentar de nuevo</UiButton>
+    <div v-if="familyApi.error.value" class="space-y-3">
+      <UiAlert variant="danger" title="No pudimos cargar tu grupo familiar" :message="familyApi.error.value" />
+      <UiButton variant="secondary" @click="familyApi.load()">Intentar de nuevo</UiButton>
     </div>
 
-    <div v-else-if="f.loading.value && !o" class="flex items-center justify-center gap-2 py-16 text-text-muted" role="status">
+    <div v-else-if="familyApi.loading.value && !overview" class="flex items-center justify-center gap-2 py-16 text-text-muted" role="status">
       <UiSpinner size="md" color="primary" />
       <span>Cargando tu grupo familiar…</span>
     </div>
 
-    <template v-else-if="o">
+    <template v-else-if="overview">
       <!-- Invitaciones recibidas -->
-      <UiCard v-if="o.invitations_received.length" title="Invitaciones que recibiste" description="Alguien te invitó a su grupo familiar. Unirte no comparte nada por sí solo.">
+      <UiCard v-if="overview.invitations_received.length" title="Invitaciones que recibiste" description="Alguien te invitó a su grupo familiar. Unirte no comparte nada por sí solo.">
         <ul class="divide-y divide-border">
-          <li v-for="inv in o.invitations_received" :key="inv.id" class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <li v-for="invitation in overview.invitations_received" :key="invitation.id" class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p class="font-medium">{{ inv.inviter_display_name }}</p>
-              <p class="text-xs text-text-muted">{{ expiryText(inv.expires_at) }}</p>
+              <p class="font-medium">{{ invitation.inviter_display_name }}</p>
+              <p class="text-xs text-text-muted">{{ expiryText(invitation.expires_at) }}</p>
             </div>
             <LeoCan tag="acuarius.family.respond">
               <div class="flex gap-2">
-                <UiButton class="flex-1 sm:flex-none" :loading="f.busy.value === `inv:${inv.id}`" :disabled="!!f.busy.value" @click="f.accept(inv.id)">Aceptar</UiButton>
-                <UiButton class="flex-1 sm:flex-none" variant="secondary" :disabled="!!f.busy.value" @click="f.reject(inv.id)">Rechazar</UiButton>
+                <UiButton class="flex-1 sm:flex-none" :loading="familyApi.busy.value === `inv:${invitation.id}`" :disabled="!!familyApi.busy.value" @click="familyApi.accept(invitation.id)">Aceptar</UiButton>
+                <UiButton class="flex-1 sm:flex-none" variant="secondary" :disabled="!!familyApi.busy.value" @click="familyApi.reject(invitation.id)">Rechazar</UiButton>
               </div>
             </LeoCan>
           </li>
@@ -42,14 +42,14 @@
 
       <!-- Mi grupo -->
       <UiCard as="section" title="Mi grupo familiar" aria-label="Mi grupo familiar">
-        <div v-if="!o.group" class="space-y-1 py-2">
+        <div v-if="!overview.group" class="space-y-1 py-2">
           <p class="font-medium">Todavía no tienes un grupo familiar.</p>
           <p class="text-sm text-text-muted">Invita a un familiar con su documento. Cuando acepte, ustedes quedan en el mismo grupo.</p>
         </div>
 
         <template v-else>
           <ul class="divide-y divide-border">
-            <li v-for="member in o.group.members" :key="member.patient_id" class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <li v-for="member in overview.group.members" :key="member.patient_id" class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="font-medium">{{ member.is_me ? 'Tú' : member.display_name }}</span>
                 <span v-if="member.is_me" class="text-sm text-text-muted">({{ member.display_name }})</span>
@@ -59,17 +59,17 @@
               <div v-if="!member.is_me" class="flex flex-wrap items-center gap-3">
                 <LeoCan tag="acuarius.family.manage">
                   <UiCheckbox
-                    :model-value="isSharingWith(o, member.patient_id)"
+                    :model-value="isSharingWith(overview, member.patient_id)"
                     :label="`Compartir mis resultados con ${member.display_name}`"
-                    :disabled="!!f.busy.value"
-                    @update:model-value="(on: boolean) => f.setShare(member.patient_id, on, member.display_name)"
+                    :disabled="!!familyApi.busy.value"
+                    @update:model-value="(enabled: boolean) => familyApi.setShare(member.patient_id, enabled, member.display_name)"
                   />
                   <UiButton
-                    v-if="canRemove(o.group, member)"
+                    v-if="canRemove(overview.group, member)"
                     variant="danger-ghost"
                     size="sm"
                     :aria-label="`Quitar a ${member.display_name} del grupo`"
-                    :disabled="!!f.busy.value"
+                    :disabled="!!familyApi.busy.value"
                     @click="toRemove = member"
                   >Quitar</UiButton>
                 </LeoCan>
@@ -79,16 +79,16 @@
 
           <LeoCan tag="acuarius.family.manage">
             <div class="mt-4 border-t border-border pt-4">
-              <UiButton variant="danger-ghost" :disabled="!!f.busy.value" @click="leaveOpen = true">Salir del grupo</UiButton>
+              <UiButton variant="danger-ghost" :disabled="!!familyApi.busy.value" @click="leaveOpen = true">Salir del grupo</UiButton>
             </div>
           </LeoCan>
         </template>
       </UiCard>
 
       <!-- Resultados que comparten conmigo -->
-      <UiCard v-if="o.shares_received.length" title="Comparten sus resultados contigo">
+      <UiCard v-if="overview.shares_received.length" title="Comparten sus resultados contigo">
         <ul class="space-y-1 text-sm">
-          <li v-for="s in o.shares_received" :key="s.patient_id">{{ s.display_name }}</li>
+          <li v-for="share in overview.shares_received" :key="share.patient_id">{{ share.display_name }}</li>
         </ul>
         <template #footer>
           <UiButton variant="secondary" size="sm" to="/resultados">Ver sus resultados</UiButton>
@@ -115,15 +115,15 @@
       </LeoCan>
 
       <!-- Invitaciones enviadas -->
-      <UiCard v-if="o.invitations_sent.length" title="Invitaciones que enviaste">
+      <UiCard v-if="overview.invitations_sent.length" title="Invitaciones que enviaste">
         <ul class="divide-y divide-border">
-          <li v-for="inv in o.invitations_sent" :key="inv.id" class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <li v-for="invitation in overview.invitations_sent" :key="invitation.id" class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p class="font-medium">{{ inv.invitee_display_name }}</p>
-              <p class="text-xs text-text-muted">Esperando respuesta · {{ expiryText(inv.expires_at) }}</p>
+              <p class="font-medium">{{ invitation.invitee_display_name }}</p>
+              <p class="text-xs text-text-muted">Esperando respuesta · {{ expiryText(invitation.expires_at) }}</p>
             </div>
             <LeoCan tag="acuarius.family.invite">
-              <UiButton variant="secondary" size="sm" :loading="f.busy.value === `inv:${inv.id}`" :disabled="!!f.busy.value" :aria-label="`Cancelar la invitación a ${inv.invitee_display_name}`" @click="f.cancel(inv.id)">
+              <UiButton variant="secondary" size="sm" :loading="familyApi.busy.value === `inv:${invitation.id}`" :disabled="!!familyApi.busy.value" :aria-label="`Cancelar la invitación a ${invitation.invitee_display_name}`" @click="familyApi.cancel(invitation.id)">
                 Cancelar invitación
               </UiButton>
             </LeoCan>
@@ -137,7 +137,7 @@
       title="¿Salir del grupo familiar?"
       message="Dejarás de compartir tus resultados con el grupo y ya no verás los que compartieron contigo. Para volver, alguien tendrá que invitarte de nuevo."
       confirm-label="Sí, salir"
-      :loading="f.busy.value === 'leave'"
+      :loading="familyApi.busy.value === 'leave'"
       @confirm="onLeave"
     />
     <UiConfirmModal
@@ -145,8 +145,8 @@
       :title="`¿Quitar a ${toRemove?.display_name ?? ''} del grupo?`"
       message="Dejará de ver tus resultados y tú los suyos. Esta acción no se puede deshacer, pero podrás invitarla de nuevo."
       confirm-label="Sí, quitar"
-      :loading="!!toRemove && f.busy.value === `member:${toRemove.patient_id}`"
-      @update:open="(v: boolean) => { if (!v) toRemove = null }"
+      :loading="!!toRemove && familyApi.busy.value === `member:${toRemove.patient_id}`"
+      @update:open="(isOpen: boolean) => { if (!isOpen) toRemove = null }"
       @confirm="onRemove"
     />
   </div>
@@ -159,8 +159,8 @@ import type { Member } from '../utils/familyView'
 definePageMeta({ leo: { tag: 'acuarius.family.view' } })
 useHead({ title: 'Mi familia' })
 
-const f = useFamily()
-const o = computed(() => f.overview.value)
+const familyApi = useFamily()
+const overview = computed(() => familyApi.overview.value)
 const leaveOpen = ref(false)
 const toRemove = ref<Member | null>(null)
 const inviteNotice = ref<string | null>(null)
@@ -168,17 +168,17 @@ const inviteNotice = ref<string | null>(null)
 const invite = useZodForm(inviteSchema, { initialValues: { document_type: '', document_number: '' } })
 const onInvite = invite.submit(async (values) => {
   inviteNotice.value = null
-  inviteNotice.value = await f.invite(values.document_type, values.document_number)
+  inviteNotice.value = await familyApi.invite(values.document_type, values.document_number)
   invite.reset()
 })
 
 async function onLeave() {
-  if (await f.leave()) leaveOpen.value = false
+  if (await familyApi.leave()) leaveOpen.value = false
 }
 async function onRemove() {
   if (!toRemove.value) return
-  if (await f.removeMember(toRemove.value.patient_id, toRemove.value.display_name)) toRemove.value = null
+  if (await familyApi.removeMember(toRemove.value.patient_id, toRemove.value.display_name)) toRemove.value = null
 }
 
-f.load()
+familyApi.load()
 </script>

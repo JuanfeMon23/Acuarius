@@ -22,8 +22,8 @@ function requirement(code: string, policy: PasswordPolicy): string | null {
 export function passwordPolicyMessage(err: unknown, field: string, policy: PasswordPolicy): string | null {
   if (!(err instanceof LeoApiError) || err.status !== 422 || !Array.isArray(err.details)) return null
   const items = (err.details as { field?: unknown, code?: unknown }[])
-    .filter(d => d && d.field === field && typeof d.code === 'string')
-    .map(d => requirement(d.code as string, policy))
+    .filter(detail => detail && detail.field === field && typeof detail.code === 'string')
+    .map(detail => requirement(detail.code as string, policy))
     .filter((text): text is string => text !== null)
   return items.length ? `La contraseña debe ${items.join(', ')}.` : null
 }

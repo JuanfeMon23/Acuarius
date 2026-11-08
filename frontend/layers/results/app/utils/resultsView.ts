@@ -73,19 +73,19 @@ export function flagInfo(flag: string | null | undefined) {
 
 /** Valor listo para mostrar: Sí/No, etiqueta de la opción elegida o el valor con su unidad. */
 export function displayValue(row: ResultRow): string {
-  const v = row.value
-  if (v === null || v === undefined || v === '') return 'Sin valor'
-  if (typeof v === 'boolean') return v ? 'Positivo' : 'Negativo'
-  if (typeof v === 'string' && row.options?.length) {
-    const opt = row.options.find((o) => o.id === v || o.value === v)
+  const rawValue = row.value
+  if (rawValue === null || rawValue === undefined || rawValue === '') return 'Sin valor'
+  if (typeof rawValue === 'boolean') return rawValue ? 'Positivo' : 'Negativo'
+  if (typeof rawValue === 'string' && row.options?.length) {
+    const opt = row.options.find((option) => option.id === rawValue || option.value === rawValue)
     const label = opt?.label ?? opt?.name
     if (label) return label
   }
-  return row.unit ? `${v} ${row.unit}` : String(v)
+  return row.unit ? `${rawValue} ${row.unit}` : String(rawValue)
 }
 
 /** Solo los resultados que el laboratorio marcó como publicables. */
-export const reportableRows = (rows: ResultRow[]) => rows.filter((r) => r.is_reportable !== false)
+export const reportableRows = (rows: ResultRow[]) => rows.filter((row) => row.is_reportable !== false)
 
 /** Nombre de archivo del PDF (solo caracteres seguros). */
 export function pdfFilename(orderNumber: string): string {
@@ -96,7 +96,7 @@ export interface PatientOption { value: string, label: string }
 
 /** Selector "Ver resultados de": yo + familiares que comparten conmigo. Valor `''` = yo. */
 export function patientOptions(shares: { patient_id: string, display_name: string }[]): PatientOption[] {
-  return [{ value: '', label: 'Yo' }, ...shares.map((s) => ({ value: s.patient_id, label: s.display_name }))]
+  return [{ value: '', label: 'Yo' }, ...shares.map((share) => ({ value: share.patient_id, label: share.display_name }))]
 }
 
 /** Query de la API: `patient_id` solo para otra persona. */

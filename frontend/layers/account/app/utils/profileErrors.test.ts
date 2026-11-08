@@ -16,14 +16,14 @@ describe('profileUpdateFailure', () => {
     expect(profileUpdateFailure(err(409, 'duplicate', { field: 'email' })).fields.email).toContain('ya está en uso')
   })
   it('422 de validación reparte por campo', () => {
-    const r = profileUpdateFailure(err(422, 'validation_error', [{ field: 'email', message: 'Correo inválido.' }]))
-    expect(r.fields).toEqual({ email: 'Correo inválido.' })
+    const failure = profileUpdateFailure(err(422, 'validation_error', [{ field: 'email', message: 'Correo inválido.' }]))
+    expect(failure.fields).toEqual({ email: 'Correo inválido.' })
   })
   it('429 trae la espera y marca rateLimited', () => {
-    const r = profileUpdateFailure(err(429, 'rate_limited', { retry_after_seconds: 90 }, 90))
-    expect(r).toMatchObject({ rateLimited: true, retryAfterSeconds: 90 })
-    expect(r.form).toBe(rateLimitMessage(90))
-    expect(r.form).toContain('2 minutos')
+    const failure = profileUpdateFailure(err(429, 'rate_limited', { retry_after_seconds: 90 }, 90))
+    expect(failure).toMatchObject({ rateLimited: true, retryAfterSeconds: 90 })
+    expect(failure.form).toBe(rateLimitMessage(90))
+    expect(failure.form).toContain('2 minutos')
   })
   it('502 y errores de red son legibles, nunca crudos', () => {
     expect(profileUpdateFailure(err(502, 'upstream_unavailable')).form).toContain('laboratorio')
@@ -38,16 +38,16 @@ const STRICT = {
 
 describe('passwordFailure', () => {
   it('credenciales inválidas → contraseña actual (vaciada)', () => {
-    const r = passwordFailure(err(403, 'invalid_credentials'), STRICT)
-    expect(r.fields.current_password).toBeDefined()
-    expect(r.clearCurrentPassword).toBe(true)
+    const failure = passwordFailure(err(403, 'invalid_credentials'), STRICT)
+    expect(failure.fields.current_password).toBeDefined()
+    expect(failure.clearCurrentPassword).toBe(true)
   })
   it('422 con details[].code de la política se redacta con las cifras vigentes', () => {
-    const r = passwordFailure(err(422, 'validation_error', [
+    const failure = passwordFailure(err(422, 'validation_error', [
       { field: 'new_password', message: 'x', code: 'too_short' },
       { field: 'new_password', message: 'x', code: 'no_symbol' }
     ]), STRICT)
-    expect(r.fields.new_password).toBe('La contraseña debe tener al menos 12 caracteres, incluir un símbolo.')
+    expect(failure.fields.new_password).toBe('La contraseña debe tener al menos 12 caracteres, incluir un símbolo.')
   })
   it('weak_password lista los requisitos y same_password va a la nueva', () => {
     const weak = passwordFailure(err(422, 'weak_password', [{ field: 'new_password', message: 'Falta una mayúscula.' }]), STRICT)

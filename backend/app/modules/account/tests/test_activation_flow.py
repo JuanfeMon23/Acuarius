@@ -39,9 +39,9 @@ def valid_code(incubus):
 
 
 async def test_success_creates_leo_user_and_patient(client, session, leo_users):
-    r = await client.post(URL, json=GOOD)
-    assert r.status_code == 201, r.text
-    assert r.json()["username"] == "ana.perez"
+    response = await client.post(URL, json=GOOD)
+    assert response.status_code == 201, response.text
+    assert response.json()["username"] == "ana.perez"
     sent = leo_users.bodies[0]
     assert sent["first_name"] == "Ana Maria" and sent["last_name"] == "Perez Gomez"
     assert sent["document_type"] == "CC" and sent["document_number"] == "1001"
@@ -51,14 +51,18 @@ async def test_success_creates_leo_user_and_patient(client, session, leo_users):
 
 
 async def test_display_name_never_taken_from_body(client, session):
-    r = await client.post(URL, json={**GOOD, "display_name": "Hacker"})
-    assert r.status_code == 422
+    response = await client.post(URL, json={**GOOD, "display_name": "Hacker"})
+    assert response.status_code == 422
     assert (await session.execute(select(Patient))).first() is None
 
 
 def test_derive_display_name():
-    d = {"first_name": "Ana", "first_last_name": "perez", "second_last_name": "Gomez"}
-    assert derive_display_name(d) == "Ana P. G."
+    payload = {
+        "first_name": "Ana",
+        "first_last_name": "perez",
+        "second_last_name": "Gomez",
+    }
+    assert derive_display_name(payload) == "Ana P. G."
     assert derive_display_name({"first_name": "Ana"}) == "Ana"
     assert derive_display_name({}) == "Familiar"
     long = {"first_name": "A" * 100, "first_last_name": "B"}
@@ -75,10 +79,10 @@ def test_derive_display_name():
 )
 async def test_every_verification_failure_is_identical(client, override, leo_users):
     base = await client.post(URL, json={**GOOD, "code": "WRONG"})
-    r = await client.post(URL, json={**GOOD, **override})
-    assert r.status_code == base.status_code == 400
-    assert r.json() == base.json()
-    assert r.json()["code"] == "activation_failed"
+    response = await client.post(URL, json={**GOOD, **override})
+    assert response.status_code == base.status_code == 400
+    assert response.json() == base.json()
+    assert response.json()["code"] == "activation_failed"
     assert leo_users.bodies == []
 
 
@@ -94,15 +98,17 @@ async def test_existing_patient_neutral_and_code_not_consumed(client, incubus):
     assert (await client.post(URL, json=GOOD)).status_code == 201
     incubus.consumed.clear()
     before = len(incubus.calls)
-    r = await client.post(URL, json=GOOD)
-    assert r.status_code == 400 and r.json()["code"] == "activation_failed"
+    response = await client.post(URL, json=GOOD)
+    assert (
+        response.status_code == 400 and response.json()["code"] == "activation_failed"
+    )
     assert len(incubus.calls) == before  # ni siquiera se consulto a Incubus
 
 
 async def test_weak_password_rejected_before_consuming_code(client, incubus):
-    r = await client.post(URL, json={**GOOD, "password": "corta"})
-    assert r.status_code == 422
-    assert "corta" not in r.text
+    response = await client.post(URL, json={**GOOD, "password": "corta"})
+    assert response.status_code == 422
+    assert "corta" not in response.text
     assert incubus.consumed == set() and incubus.calls == []
 
 
@@ -111,12 +117,14 @@ async def test_leo_conflict_registers_recovery_without_leaking(
 ):
     leo_users.mode = "conflict"
     with caplog.at_level(logging.INFO):
-        r = await client.post(URL, json=GOOD)
-    assert r.status_code == 409 and r.json()["code"] == "activation_recovery"
-    assert r.json()["details"]["reference"]
+        response = await client.post(URL, json=GOOD)
+    assert (
+        response.status_code == 409 and response.json()["code"] == "activation_recovery"
+    )
+    assert response.json()["details"]["reference"]
     assert (await session.execute(select(Patient))).first() is None
     assert "activation_recovery" in caplog.text
-    await assert_recovery(session, r, "leo_conflict")
+    await assert_recovery(session, response, "leo_conflict")
     for secret in (
         "1001",
         "ana@example.com",
@@ -125,23 +133,25 @@ async def test_leo_conflict_registers_recovery_without_leaking(
         "ABC-123",
     ):
         assert secret not in caplog.text
-        assert secret not in r.text
+        assert secret not in response.text
 
 
 async def test_leo_down_after_consuming_code(client, leo_users, session):
     leo_users.mode = "down"
-    r = await client.post(URL, json=GOOD)
-    assert r.status_code == 409 and r.json()["code"] == "activation_recovery"
-    assert "Str0ng" not in r.text
-    await assert_recovery(session, r, "leo_unavailable")
+    response = await client.post(URL, json=GOOD)
+    assert (
+        response.status_code == 409 and response.json()["code"] == "activation_recovery"
+    )
+    assert "Str0ng" not in response.text
+    await assert_recovery(session, response, "leo_unavailable")
 
 
 async def test_leo_rejection_message_is_shown(client, leo_users, session):
     leo_users.mode = "weak"
-    r = await client.post(URL, json=GOOD)
-    assert r.status_code == 409
-    assert r.json()["message"] == "Contraseña débil."
-    await assert_recovery(session, r, "leo_weak_password")
+    response = await client.post(URL, json=GOOD)
+    assert response.status_code == 409
+    assert response.json()["message"] == "Contraseña débil."
+    await assert_recovery(session, response, "leo_weak_password")
 
 
 async def test_patient_insert_failure_registers_db_error(client, session, monkeypatch):
@@ -149,13 +159,15 @@ async def test_patient_insert_failure_registers_db_error(client, session, monkey
         raise IntegrityError("insert", {}, Exception("dup"))
 
     monkeypatch.setattr(session, "commit", boom)
-    r = await client.post(
+    response = await client.post(
         URL, json={**GOOD, "document_type": "cc"}
     )  # tipo en minusculas: se normaliza
-    assert r.status_code == 409 and r.json()["code"] == "activation_recovery"
+    assert (
+        response.status_code == 409 and response.json()["code"] == "activation_recovery"
+    )
     monkeypatch.undo()
     assert (await session.execute(select(Patient))).first() is None
-    await assert_recovery(session, r, "db_error")
+    await assert_recovery(session, response, "db_error")
 
 
 async def test_recovery_persist_failure_still_returns_reference(
@@ -170,24 +182,27 @@ async def test_recovery_persist_failure_still_returns_reference(
     app.dependency_overrides[get_recovery_sessions] = lambda: broken
     leo_users.mode = "down"
     with caplog.at_level(logging.ERROR):
-        r = await client.post(URL, json=GOOD)
-    assert r.status_code == 409 and r.json()["details"]["reference"]
+        response = await client.post(URL, json=GOOD)
+    assert response.status_code == 409 and response.json()["details"]["reference"]
     assert "activation_recovery_persist_failed" in caplog.text
 
 
 async def test_incubus_down_is_not_neutral_failure(client, incubus):
     incubus.down = True
-    r = await client.post(URL, json=GOOD)
-    assert r.status_code == 502 and r.json()["code"] == "upstream_unavailable"
+    response = await client.post(URL, json=GOOD)
+    assert (
+        response.status_code == 502
+        and response.json()["code"] == "upstream_unavailable"
+    )
 
 
 async def test_rate_limit_per_ip_and_document(client):
     bad = {**GOOD, "code": "WRONG"}
     for _ in range(5):
         assert (await client.post(URL, json=bad)).status_code == 400
-    r = await client.post(URL, json=bad)
-    assert r.status_code == 429 and r.json()["code"] == "rate_limited"
-    assert "retry-after" in r.headers
+    response = await client.post(URL, json=bad)
+    assert response.status_code == 429 and response.json()["code"] == "rate_limited"
+    assert "retry-after" in response.headers
     # frena tambien al intento correcto: el limite es previo a la verificacion
     assert (await client.post(URL, json=GOOD)).status_code == 429
 
@@ -205,8 +220,8 @@ async def test_rate_limit_per_document_across_ips(client, monkeypatch):
 
 async def test_incubus_429_maps_to_rate_limited(client, incubus):
     incubus.rate_limited = True
-    r = await client.post(URL, json=GOOD)
-    assert r.status_code == 429 and r.json()["code"] == "rate_limited"
+    response = await client.post(URL, json=GOOD)
+    assert response.status_code == 429 and response.json()["code"] == "rate_limited"
 
 
 async def test_me_returns_session_patient(client, leo, session):
@@ -221,10 +236,13 @@ async def test_me_returns_session_patient(client, leo, session):
         )
     )
     await session.flush()
-    r = await client.get("/api/v1/account/me")
-    assert r.status_code == 200
-    assert r.json()["document_number"] == "1001" and r.json()["username"] == "paciente"
-    assert r.json()["display_name"] == "Ana P. G."
+    response = await client.get("/api/v1/account/me")
+    assert response.status_code == 200
+    assert (
+        response.json()["document_number"] == "1001"
+        and response.json()["username"] == "paciente"
+    )
+    assert response.json()["display_name"] == "Ana P. G."
     leo.user = None
     assert (await client.get("/api/v1/account/me")).status_code == 401
 

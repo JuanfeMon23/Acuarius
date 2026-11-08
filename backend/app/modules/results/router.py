@@ -37,7 +37,7 @@ _NOT_FOUND = "Resultado no encontrado."
 
 async def _resolve_target(
     session: Session,
-    me: Patient,
+    current_patient: Patient,
     patient_id: uuid.UUID | None,
     user: LeoUser,
     tag: str,
@@ -45,10 +45,10 @@ async def _resolve_target(
 ) -> Patient:
     """Paciente cuyos resultados se consultan. Sin share activo: 404 neutro
     (no revela si el paciente existe) y evento `denied`."""
-    if patient_id is None or patient_id == me.id:
-        return me
+    if patient_id is None or patient_id == current_patient.id:
+        return current_patient
     target = await session.get(Patient, patient_id)
-    if target is None or not await can_view(session, me.id, target.id):
+    if target is None or not await can_view(session, current_patient.id, target.id):
         await audit.record(
             tag,
             actor=user,
@@ -85,15 +85,15 @@ async def _ensure_owns(
         raise NotFoundError(_NOT_FOUND)
 
 
-def _audit_after(me: Patient, target: Patient) -> dict:
-    return {"patient_id": str(target.id), "own": target.id == me.id}
+def _audit_after(current_patient: Patient, target: Patient) -> dict:
+    return {"patient_id": str(target.id), "own": target.id == current_patient.id}
 
 
 @router.get("")
 async def list_results(
     request: Request,
     session: Session,
-    me: CurrentPatient,
+    current_patient: CurrentPatient,
     incubus: Incubus,
     user: CanViewResults,
     patient_id: PatientIdQuery = None,
@@ -106,7 +106,9 @@ async def list_results(
             "Revisa los datos enviados.",
             [{"field": "page_size", "message": f"debe ser como máximo {max_size}"}],
         )
-    target = await _resolve_target(session, me, patient_id, user, RESULTS_VIEW, request)
+    target = await _resolve_target(
+        session, current_patient, patient_id, user, RESULTS_VIEW, request
+    )
     data = await incubus.list_orders(
         target.document_type, target.document_number, page, page_size
     )
@@ -115,7 +117,7 @@ async def list_results(
         actor=user,
         entity_type="patient",
         entity_id=target.id,
-        after={**_audit_after(me, target), "action": "list"},
+        after={**_audit_after(current_patient, target), "action": "list"},
     )
     return data
 
@@ -125,12 +127,14 @@ async def get_result(
     order_number: OrderNumber,
     request: Request,
     session: Session,
-    me: CurrentPatient,
+    current_patient: CurrentPatient,
     incubus: Incubus,
     user: CanViewResults,
     patient_id: PatientIdQuery = None,
 ) -> dict:
-    target = await _resolve_target(session, me, patient_id, user, RESULTS_VIEW, request)
+    target = await _resolve_target(
+        session, current_patient, patient_id, user, RESULTS_VIEW, request
+    )
     await _ensure_owns(incubus, target, order_number, user, RESULTS_VIEW, request)
     data = await incubus.get_order(order_number)
     if data is None:
@@ -140,7 +144,7 @@ async def get_result(
         actor=user,
         entity_type="order",
         entity_id=order_number,
-        after=_audit_after(me, target),
+        after=_audit_after(current_patient, target),
     )
     return data
 
@@ -150,13 +154,13 @@ async def download_report(
     order_number: OrderNumber,
     request: Request,
     session: Session,
-    me: CurrentPatient,
+    current_patient: CurrentPatient,
     incubus: Incubus,
     user: CanDownloadResults,
     patient_id: PatientIdQuery = None,
 ) -> StreamingResponse:
     target = await _resolve_target(
-        session, me, patient_id, user, RESULTS_DOWNLOAD, request
+        session, current_patient, patient_id, user, RESULTS_DOWNLOAD, request
     )
     await _ensure_owns(incubus, target, order_number, user, RESULTS_DOWNLOAD, request)
     upstream = await incubus.open_report(order_number)
@@ -167,7 +171,7 @@ async def download_report(
         actor=user,
         entity_type="order",
         entity_id=order_number,
-        after=_audit_after(me, target),
+        after=_audit_after(current_patient, target),
     )
     safe = re.sub(r"[^A-Za-z0-9._-]", "_", order_number)
     return StreamingResponse(

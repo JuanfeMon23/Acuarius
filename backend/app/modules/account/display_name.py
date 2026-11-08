@@ -14,16 +14,16 @@ def derive_display_name(data: dict[str, Any]) -> str:
 
     def words(*keys: str) -> list[str]:
         out: list[str] = []
-        for k in keys:
-            v = data.get(k)
-            if isinstance(v, str):
-                out.extend(v.split())
+        for key in keys:
+            value = data.get(key)
+            if isinstance(value, str):
+                out.extend(value.split())
         return out
 
     given = words("first_name")
     if not given:
         return FALLBACK
     initials = [
-        f"{w[0].upper()}." for w in words("first_last_name", "second_last_name")
+        f"{word[0].upper()}." for word in words("first_last_name", "second_last_name")
     ]
     return " ".join([given[0], *initials])[:MAX_LEN].strip() or FALLBACK

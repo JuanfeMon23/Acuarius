@@ -24,7 +24,7 @@ describe('resultsView', () => {
     expect(displayValue({ ...base, value: 'o1', options: [{ id: 'o1', label: 'Reactivo' }] })).toBe('Reactivo')
   })
   it('filtra no publicables', () => {
-    expect(reportableRows([{ code: 'a', name: 'a', value: 1, is_reportable: false }, { code: 'b', name: 'b', value: 1 }]).map((r) => r.code)).toEqual(['b'])
+    expect(reportableRows([{ code: 'a', name: 'a', value: 1, is_reportable: false }, { code: 'b', name: 'b', value: 1 }]).map((row) => row.code)).toEqual(['b'])
   })
   it('nombre de PDF seguro', () => {
     expect(pdfFilename('A-001/../x')).toBe('resultados-A-001..x.pdf')

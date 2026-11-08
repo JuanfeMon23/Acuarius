@@ -52,8 +52,8 @@ async def _sqlstate(conn: asyncpg.Connection, role: str, sql: str) -> str | None
 async def roles_db() -> AsyncGenerator[asyncpg.Connection]:
     admin = await asyncpg.connect(_dsn("postgres", "postgresql"))
     existing = {
-        r["rolname"]
-        for r in await admin.fetch(
+        row["rolname"]
+        for row in await admin.fetch(
             "SELECT rolname FROM pg_roles WHERE rolname = ANY($1)", list(ROLES)
         )
     }
@@ -112,8 +112,8 @@ async def test_los_roles_no_tienen_privilegios_de_rol(roles_db) -> None:
 
 async def test_migrator_es_duenio_del_esquema_tablas_y_funciones(roles_db) -> None:
     owners = {
-        r["tableowner"]
-        for r in await roles_db.fetch(
+        row["tableowner"]
+        for row in await roles_db.fetch(
             "SELECT tableowner FROM pg_tables WHERE schemaname = 'public'"
         )
     }
@@ -126,8 +126,8 @@ async def test_migrator_es_duenio_del_esquema_tablas_y_funciones(roles_db) -> No
         == "acuarius_migrator"
     )
     fn_owners = {
-        r["owner"]
-        for r in await roles_db.fetch(
+        row["owner"]
+        for row in await roles_db.fetch(
             "SELECT pg_get_userbyid(p.proowner) AS owner FROM pg_proc p "
             "JOIN pg_namespace n ON n.oid = p.pronamespace "
             "WHERE n.nspname = 'public'"
@@ -141,14 +141,14 @@ async def test_app_opera_paciente_invitacion_y_secuencias(roles_db) -> None:
     await roles_db.execute("SET ROLE acuarius_app")
     try:
         ids = []
-        for n in (1, 2):
+        for attempt in (1, 2):
             ids.append(
                 await roles_db.fetchval(
                     "INSERT INTO patients (leo_user_id, document_type, "
                     "document_number, birth_date, display_name) VALUES ($1, 'CC', $2, "
                     "'1990-01-01', 'Roles Test') RETURNING id",
                     uuid.uuid4(),
-                    f"{doc}{n}",
+                    f"{doc}{attempt}",
                 )
             )
         group_id = await roles_db.fetchval(

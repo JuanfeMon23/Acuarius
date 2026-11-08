@@ -14,8 +14,8 @@ export type ActivationFailure =
 export function waitText(seconds: number | null): string {
   if (!seconds || seconds <= 0) return 'unos minutos'
   if (seconds < 60) return `${Math.ceil(seconds)} segundos`
-  const m = Math.ceil(seconds / 60)
-  return m === 1 ? '1 minuto' : `${m} minutos`
+  const minutes = Math.ceil(seconds / 60)
+  return minutes === 1 ? '1 minuto' : `${minutes} minutos`
 }
 
 /** Clasifica el error del alta (400 neutro, 422 campos, 429, 409 recuperación, 502). `fallback` = mensaje legible genérico. */

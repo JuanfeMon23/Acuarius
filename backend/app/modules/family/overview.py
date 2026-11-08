@@ -32,18 +32,22 @@ async def _pending(session: AsyncSession, *conds) -> list[FamilyInvitation]:
 
 
 async def build_overview(
-    session: AsyncSession, me: Patient, names: DisplayNames
+    session: AsyncSession, current_patient: Patient, names: DisplayNames
 ) -> FamilyMeOut:
-    await service.expire_stale(session, me)
-    mine = await service.my_membership(session, me.id)
-    received = await _pending(session, FamilyInvitation.invitee_patient_id == me.id)
-    sent = await _pending(session, FamilyInvitation.inviter_patient_id == me.id)
+    await service.expire_stale(session, current_patient)
+    mine = await service.my_membership(session, current_patient.id)
+    received = await _pending(
+        session, FamilyInvitation.invitee_patient_id == current_patient.id
+    )
+    sent = await _pending(
+        session, FamilyInvitation.inviter_patient_id == current_patient.id
+    )
 
     members = await service.active_members(session, mine[1].id) if mine else []
     shares_given: list[FamilyShare] = []
     shares_received: list[FamilyShare] = []
     if mine:
-        member_ids = {m.patient_id for m in members}
+        member_ids = {member.patient_id for member in members}
         rows = (
             await session.execute(
                 select(FamilyShare).where(
@@ -52,17 +56,17 @@ async def build_overview(
                 )
             )
         ).scalars()
-        for s in rows:
+        for share in rows:
             # Ambos extremos deben seguir siendo miembros activos.
-            if not {s.owner_patient_id, s.viewer_patient_id} <= member_ids:
+            if not {share.owner_patient_id, share.viewer_patient_id} <= member_ids:
                 continue
-            if s.owner_patient_id == me.id:
-                shares_given.append(s)
-            elif s.viewer_patient_id == me.id:
-                shares_received.append(s)
+            if share.owner_patient_id == current_patient.id:
+                shares_given.append(share)
+            elif share.viewer_patient_id == current_patient.id:
+                shares_received.append(share)
 
-    patient_ids = {me.id}
-    patient_ids |= {m.patient_id for m in members}
+    patient_ids = {current_patient.id}
+    patient_ids |= {member.patient_id for member in members}
     patient_ids |= {i.inviter_patient_id for i in received}
     patient_ids |= {i.invitee_patient_id for i in sent}
     leo_ids: dict[uuid.UUID, uuid.UUID] = dict(
@@ -83,16 +87,16 @@ async def build_overview(
     if mine:
         group = GroupOut(
             id=mine[1].id,
-            created_by_me=mine[1].created_by_patient_id == me.id,
+            created_by_me=mine[1].created_by_patient_id == current_patient.id,
             members=[
                 MemberOut(
-                    patient_id=m.patient_id,
-                    display_name=label(m.patient_id),
-                    is_me=m.patient_id == me.id,
-                    is_creator=m.patient_id == mine[1].created_by_patient_id,
-                    joined_at=m.joined_at,
+                    patient_id=member.patient_id,
+                    display_name=label(member.patient_id),
+                    is_me=member.patient_id == current_patient.id,
+                    is_creator=member.patient_id == mine[1].created_by_patient_id,
+                    joined_at=member.joined_at,
                 )
-                for m in members
+                for member in members
             ],
         )
     return FamilyMeOut(
@@ -118,18 +122,18 @@ async def build_overview(
         ],
         shares_given=[
             ShareOut(
-                patient_id=s.viewer_patient_id,
-                display_name=label(s.viewer_patient_id),
-                granted_at=s.granted_at,
+                patient_id=share.viewer_patient_id,
+                display_name=label(share.viewer_patient_id),
+                granted_at=share.granted_at,
             )
-            for s in shares_given
+            for share in shares_given
         ],
         shares_received=[
             ShareOut(
-                patient_id=s.owner_patient_id,
-                display_name=label(s.owner_patient_id),
-                granted_at=s.granted_at,
+                patient_id=share.owner_patient_id,
+                display_name=label(share.owner_patient_id),
+                granted_at=share.granted_at,
             )
-            for s in shares_received
+            for share in shares_received
         ],
     )

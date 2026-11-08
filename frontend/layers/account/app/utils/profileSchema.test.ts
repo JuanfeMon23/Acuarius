@@ -3,8 +3,8 @@ import type { PasswordPolicy } from '#andromeda/utils/passwordPolicy'
 import { passwordChangeSchema as buildPasswordChangeSchema, profileChanges, profileFormSchema } from './profileSchema'
 
 const base = { first_name: 'Ana', last_name: 'Pérez', email: 'ana@x.co' }
-const issuesOf = (r: { success: boolean, error?: { issues: { path: (string | number)[], message: string }[] } }) =>
-  r.success ? [] : r.error!.issues.map(i => `${i.path.join('.')}: ${i.message}`)
+const issuesOf = (result: { success: boolean, error?: { issues: { path: (string | number)[], message: string }[] } }) =>
+  result.success ? [] : result.error!.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`)
 
 describe('profileFormSchema', () => {
   const schema = profileFormSchema(() => 'ana@x.co')
@@ -13,17 +13,17 @@ describe('profileFormSchema', () => {
     expect(schema.safeParse({ ...base, current_password: '' }).success).toBe(true)
   })
   it('correo cambiado sin contraseña actual: error en current_password', () => {
-    const r = schema.safeParse({ ...base, email: 'otra@x.co', current_password: '' })
-    expect(issuesOf(r)).toEqual(['current_password: Ingresa tu contraseña actual para cambiar el correo.'])
+    const result = schema.safeParse({ ...base, email: 'otra@x.co', current_password: '' })
+    expect(issuesOf(result)).toEqual(['current_password: Ingresa tu contraseña actual para cambiar el correo.'])
   })
   it('correo cambiado con contraseña actual es válido', () => {
     expect(schema.safeParse({ ...base, email: 'otra@x.co', current_password: 'x' }).success).toBe(true)
   })
   it('compara contra el correo actual al validar (función)', () => {
     let current = 'ana@x.co'
-    const s = profileFormSchema(() => current)
+    const emailSchema = profileFormSchema(() => current)
     current = 'otra@x.co'
-    expect(s.safeParse({ ...base, email: 'otra@x.co', current_password: '' }).success).toBe(true)
+    expect(emailSchema.safeParse({ ...base, email: 'otra@x.co', current_password: '' }).success).toBe(true)
   })
   it('nombres obligatorios y correo válido', () => {
     const issues = issuesOf(schema.safeParse({ first_name: ' ', last_name: '', email: 'mal', current_password: '' }))
@@ -65,7 +65,7 @@ describe('passwordChangeSchema', () => {
     policy = STRICT
   })
   it('campos vacíos piden cada valor', () => {
-    const paths = issuesOf(passwordChangeSchema.safeParse({ current_password: '', new_password: '', confirm_password: '' })).map(i => i.split(':')[0])
+    const paths = issuesOf(passwordChangeSchema.safeParse({ current_password: '', new_password: '', confirm_password: '' })).map(issue => issue.split(':')[0])
     expect([...new Set(paths)]).toEqual(['current_password', 'new_password', 'confirm_password'])
   })
 })

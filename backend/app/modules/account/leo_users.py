@@ -38,7 +38,7 @@ def _safe_details(raw: Any) -> list[dict[str, str]]:
                 item.get("message", item.get("msg")), str
             ):
                 field = item.get("field") or ".".join(
-                    str(p) for p in (item.get("loc") or [])[1:]
+                    str(part) for part in (item.get("loc") or [])[1:]
                 )
                 out.append(
                     {
@@ -54,15 +54,15 @@ class LeoUsers:
         self._c = client
 
     async def create_patient(self, body: dict[str, str]) -> CreatedUser:
-        r = await self._c.request("POST", "/users/service/patients", json=body)
-        if r.status_code in (200, 201):
-            data = r.json()
+        response = await self._c.request("POST", "/users/service/patients", json=body)
+        if response.status_code in (200, 201):
+            data = response.json()
             return CreatedUser(UUID(data["id"]), data["username"])
-        if r.status_code == 409:
+        if response.status_code == 409:
             raise UsernameOrEmailTaken
-        if r.status_code == 422:
+        if response.status_code == 422:
             try:
-                payload = r.json()
+                payload = response.json()
             except ValueError:
                 payload = {}
             message = payload.get("message")

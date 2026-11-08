@@ -29,19 +29,19 @@ async function focusFirstInvalid() {
   formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
 }
 
-function showFailure(f: AccountFailure) {
-  form.formError.value = f.form
-  for (const [field, message] of Object.entries(f.fields)) {
+function showFailure(failure: AccountFailure) {
+  form.formError.value = failure.form
+  for (const [field, message] of Object.entries(failure.fields)) {
     form.setFieldError(field as 'current_password' | 'new_password', message)
   }
-  if (f.clearCurrentPassword) form.setFieldValue('current_password', '', false)
-  if (f.rateLimited) start(f.retryAfterSeconds)
+  if (failure.clearCurrentPassword) form.setFieldValue('current_password', '', false)
+  if (failure.rateLimited) start(failure.retryAfterSeconds)
 }
 
-const onSubmit = form.submit(async (v) => {
+const onSubmit = form.submit(async (values) => {
   success.value = false
   try {
-    await props.change({ current_password: v.current_password, new_password: v.new_password })
+    await props.change({ current_password: values.current_password, new_password: values.new_password })
     form.reset()
     success.value = true
     toast.success('Contraseña actualizada')

@@ -85,13 +85,13 @@ async def _is_active_member(
 # --- expiracion perezosa ----------------------------------------------------
 
 
-async def expire_stale(session: AsyncSession, me: Patient) -> None:
+async def expire_stale(session: AsyncSession, current_patient: Patient) -> None:
     """Marca 'expired' las pendientes vencidas que me conciernen (como invitado,
     como quien invito o de mi grupo activo)."""
-    mine = await my_membership(session, me.id)
+    mine = await my_membership(session, current_patient.id)
     scope = [
-        FamilyInvitation.invitee_patient_id == me.id,
-        FamilyInvitation.inviter_patient_id == me.id,
+        FamilyInvitation.invitee_patient_id == current_patient.id,
+        FamilyInvitation.inviter_patient_id == current_patient.id,
     ]
     if mine:
         scope.append(FamilyInvitation.group_id == mine[1].id)
@@ -110,20 +110,26 @@ async def expire_stale(session: AsyncSession, me: Patient) -> None:
 
 
 async def invite(
-    session: AsyncSession, me: Patient, document_type: str, document_number: str
+    session: AsyncSession,
+    current_patient: Patient,
+    document_type: str,
+    document_number: str,
 ) -> uuid.UUID | None:
     """Devuelve el id de la invitacion creada, o `None` si no se creo por una
     causa que NO debe distinguirse para el cliente (la respuesta es neutra)."""
-    await expire_stale(session, me)
-    mine = await my_membership(session, me.id)
+    await expire_stale(session, current_patient)
+    mine = await my_membership(session, current_patient.id)
     if mine is None:
         # Siempre se crea el grupo (exista o no el invitado): no es un oraculo.
-        group = FamilyGroup(created_by_patient_id=me.id)
+        group = FamilyGroup(created_by_patient_id=current_patient.id)
         session.add(group)
         await session.flush()
         session.add(
             FamilyMembership(
-                group_id=group.id, patient_id=me.id, status="active", joined_at=now()
+                group_id=group.id,
+                patient_id=current_patient.id,
+                status="active",
+                joined_at=now(),
             )
         )
         await session.flush()
@@ -156,7 +162,7 @@ async def invite(
             )
         )
     ).scalar_one_or_none()
-    if invitee is None or invitee.id == me.id:
+    if invitee is None or invitee.id == current_patient.id:
         return None
     if await my_membership(session, invitee.id) is not None:
         return None  # ya es miembro de un grupo (este u otro)
@@ -164,7 +170,7 @@ async def invite(
     created = now()
     invitation = FamilyInvitation(
         group_id=group.id,
-        inviter_patient_id=me.id,
+        inviter_patient_id=current_patient.id,
         invitee_patient_id=invitee.id,
         status="pending",
         created_at=created,
@@ -180,14 +186,14 @@ async def invite(
 
 
 async def _invitation_for_invitee(
-    session: AsyncSession, me: Patient, invitation_id: uuid.UUID
+    session: AsyncSession, current_patient: Patient, invitation_id: uuid.UUID
 ) -> FamilyInvitation:
     inv = (
         await session.execute(
             select(FamilyInvitation)
             .where(
                 FamilyInvitation.id == invitation_id,
-                FamilyInvitation.invitee_patient_id == me.id,
+                FamilyInvitation.invitee_patient_id == current_patient.id,
             )
             .with_for_update()
         )
@@ -210,18 +216,18 @@ async def _require_open(session: AsyncSession, inv: FamilyInvitation) -> None:
 
 
 async def accept(
-    session: AsyncSession, me: Patient, invitation_id: uuid.UUID
+    session: AsyncSession, current_patient: Patient, invitation_id: uuid.UUID
 ) -> FamilyInvitation:
-    inv = await _invitation_for_invitee(session, me, invitation_id)
+    inv = await _invitation_for_invitee(session, current_patient, invitation_id)
     await _require_open(session, inv)
-    if await my_membership(session, me.id) is not None:
+    if await my_membership(session, current_patient.id) is not None:
         raise ConflictError(MSG_ALREADY_IN_GROUP)
     try:
         async with session.begin_nested():
             session.add(
                 FamilyMembership(
                     group_id=inv.group_id,
-                    patient_id=me.id,
+                    patient_id=current_patient.id,
                     status="active",
                     joined_at=now(),
                 )
@@ -236,9 +242,9 @@ async def accept(
 
 
 async def reject(
-    session: AsyncSession, me: Patient, invitation_id: uuid.UUID
+    session: AsyncSession, current_patient: Patient, invitation_id: uuid.UUID
 ) -> FamilyInvitation:
-    inv = await _invitation_for_invitee(session, me, invitation_id)
+    inv = await _invitation_for_invitee(session, current_patient, invitation_id)
     await _require_open(session, inv)
     inv.status = "rejected"
     inv.responded_at = now()
@@ -247,14 +253,14 @@ async def reject(
 
 
 async def cancel(
-    session: AsyncSession, me: Patient, invitation_id: uuid.UUID
+    session: AsyncSession, current_patient: Patient, invitation_id: uuid.UUID
 ) -> FamilyInvitation:
     inv = (
         await session.execute(
             select(FamilyInvitation)
             .where(
                 FamilyInvitation.id == invitation_id,
-                FamilyInvitation.inviter_patient_id == me.id,
+                FamilyInvitation.inviter_patient_id == current_patient.id,
             )
             .with_for_update()
         )
@@ -278,9 +284,9 @@ async def cancel(
 
 
 async def _require_membership(
-    session: AsyncSession, me: Patient, message: str = MSG_NO_GROUP
+    session: AsyncSession, current_patient: Patient, message: str = MSG_NO_GROUP
 ) -> tuple[FamilyMembership, FamilyGroup]:
-    mine = await my_membership(session, me.id)
+    mine = await my_membership(session, current_patient.id)
     if mine is None:
         raise NotFoundError(message)
     return mine
@@ -305,22 +311,22 @@ async def _find_share(
 
 
 async def share(
-    session: AsyncSession, me: Patient, member_patient_id: uuid.UUID
+    session: AsyncSession, current_patient: Patient, member_patient_id: uuid.UUID
 ) -> FamilyShare:
     """Comparto MIS resultados con un miembro activo de MI grupo (idempotente)."""
-    _, group = await _require_membership(session, me, MSG_NOT_FOUND)
-    if member_patient_id == me.id or not await _is_active_member(
+    _, group = await _require_membership(session, current_patient, MSG_NOT_FOUND)
+    if member_patient_id == current_patient.id or not await _is_active_member(
         session, group.id, member_patient_id
     ):
         raise NotFoundError(MSG_NOT_FOUND)
-    found = await _find_share(session, group.id, me.id, member_patient_id)
+    found = await _find_share(session, group.id, current_patient.id, member_patient_id)
     if found:
         return found
     try:
         async with session.begin_nested():
             created = FamilyShare(
                 group_id=group.id,
-                owner_patient_id=me.id,
+                owner_patient_id=current_patient.id,
                 viewer_patient_id=member_patient_id,
                 granted_at=now(),
             )
@@ -328,19 +334,23 @@ async def share(
             await session.flush()
         return created
     except IntegrityError:  # carrera: ya la creo otra peticion
-        found = await _find_share(session, group.id, me.id, member_patient_id)
+        found = await _find_share(
+            session, group.id, current_patient.id, member_patient_id
+        )
         assert found is not None
         return found
 
 
 async def unshare(
-    session: AsyncSession, me: Patient, member_patient_id: uuid.UUID
+    session: AsyncSession, current_patient: Patient, member_patient_id: uuid.UUID
 ) -> bool:
     """Revoca lo que YO comparto con ese miembro. Idempotente. `True` si revoco."""
-    _, group = await _require_membership(session, me, MSG_NOT_FOUND)
-    if member_patient_id == me.id:
+    _, group = await _require_membership(session, current_patient, MSG_NOT_FOUND)
+    if member_patient_id == current_patient.id:
         raise NotFoundError(MSG_NOT_FOUND)
-    current = await _find_share(session, group.id, me.id, member_patient_id)
+    current = await _find_share(
+        session, group.id, current_patient.id, member_patient_id
+    )
     if current is None:
         if not await _is_active_member(session, group.id, member_patient_id):
             raise NotFoundError(MSG_NOT_FOUND)
@@ -379,9 +389,9 @@ async def _end_membership(
     await session.flush()
 
 
-async def leave(session: AsyncSession, me: Patient) -> bool:
+async def leave(session: AsyncSession, current_patient: Patient) -> bool:
     """Sale del grupo. `True` si el grupo quedo sin miembros y se disolvio."""
-    membership, group = await _require_membership(session, me)
+    membership, group = await _require_membership(session, current_patient)
     await _end_membership(session, membership, "left")
     if await active_members(session, group.id):
         return False
@@ -398,9 +408,9 @@ async def leave(session: AsyncSession, me: Patient) -> bool:
 
 
 async def remove_member(
-    session: AsyncSession, me: Patient, member_patient_id: uuid.UUID
+    session: AsyncSession, current_patient: Patient, member_patient_id: uuid.UUID
 ) -> None:
-    _, group = await _require_membership(session, me, MSG_NOT_FOUND)
+    _, group = await _require_membership(session, current_patient, MSG_NOT_FOUND)
     target = (
         await session.execute(
             select(FamilyMembership).where(
@@ -410,8 +420,8 @@ async def remove_member(
             )
         )
     ).scalar_one_or_none()
-    if target is None or member_patient_id == me.id:
+    if target is None or member_patient_id == current_patient.id:
         raise NotFoundError(MSG_NOT_FOUND)
-    if group.created_by_patient_id != me.id:
+    if group.created_by_patient_id != current_patient.id:
         raise ForbiddenError("Solo quien creó el grupo puede quitar miembros.")
     await _end_membership(session, target, "removed")

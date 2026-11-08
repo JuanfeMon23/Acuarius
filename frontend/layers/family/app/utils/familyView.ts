@@ -28,14 +28,14 @@ export const INVITE_DOCUMENT_TYPES = [
 ]
 
 export const inviteSchema = z.object({
-  document_type: z.enum(INVITE_DOCUMENT_TYPES.map((d) => d.value) as [string, ...string[]], { errorMap: () => ({ message: 'Elige el tipo de documento.' }) }),
+  document_type: z.enum(INVITE_DOCUMENT_TYPES.map((documentType) => documentType.value) as [string, ...string[]], { errorMap: () => ({ message: 'Elige el tipo de documento.' }) }),
   document_number: z.string({ required_error: 'Escribe el número de documento.' }).trim().min(1, 'Escribe el número de documento.')
     .regex(/^[A-Za-z0-9]{3,20}$/, 'Usa solo letras y números, sin puntos ni espacios.')
 })
 
 /** ¿Estoy compartiendo mis resultados con este miembro? */
 export function isSharingWith(overview: FamilyOverview, patientId: string): boolean {
-  return overview.shares_given.some((s) => s.patient_id === patientId)
+  return overview.shares_given.some((share) => share.patient_id === patientId)
 }
 
 /** Texto de "vence": "Vence el 3 nov" o "Venció" si ya pasó. */
@@ -47,7 +47,7 @@ export function expiryText(expiresAt: string, now: Date = new Date()): string {
 }
 
 /** Miembros con los que se puede compartir (todos menos yo). */
-export const otherMembers = (group: Group | null): Member[] => group?.members.filter((m) => !m.is_me) ?? []
+export const otherMembers = (group: Group | null): Member[] => group?.members.filter((member) => !member.is_me) ?? []
 
 /** El creador puede quitar a los demás miembros. */
 export const canRemove = (group: Group, member: Member): boolean => group.created_by_me && !member.is_me

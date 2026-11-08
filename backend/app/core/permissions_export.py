@@ -14,11 +14,15 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from app.core.leo import APP_SLUG, catalog
 from app.core import permissions  # noqa: F401  (registra el catalogo completo)
+from app.core.leo import APP_SLUG, catalog
 
 OUTPUT = (
-    Path(__file__).resolve().parents[3] / "frontend" / "app" / "generated" / "permissions.json"
+    Path(__file__).resolve().parents[3]
+    / "frontend"
+    / "app"
+    / "generated"
+    / "permissions.json"
 )
 EVENT_PREFIX = "Evento:"
 
@@ -28,13 +32,13 @@ def build_contract() -> dict[str, Any]:
     for module in catalog.to_payload()["modules"]:
         actions = [
             {
-                "tag": f"{APP_SLUG}.{module['slug']}.{a['verb']}",
-                "verb": a["verb"],
-                "name": a["name"],
-                "description": a.get("description", ""),
-                "assignable": not a["name"].startswith(EVENT_PREFIX),
+                "tag": f"{APP_SLUG}.{module['slug']}.{action['verb']}",
+                "verb": action["verb"],
+                "name": action["name"],
+                "description": action.get("description", ""),
+                "assignable": not action["name"].startswith(EVENT_PREFIX),
             }
-            for a in module["actions"]
+            for action in module["actions"]
         ]
         modules.append(
             {

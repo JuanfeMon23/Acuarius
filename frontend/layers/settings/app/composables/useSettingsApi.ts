@@ -6,11 +6,11 @@ import type { SettingHistoryPage, SettingItem, SettingsListResponse, SettingUpda
  */
 export function useSettingsApi() {
   const api = useLeoAppApi()
-  const key = (k: string) => `/settings/${encodeURIComponent(k)}`
+  const key = (settingKey: string) => `/settings/${encodeURIComponent(settingKey)}`
 
   return {
     list: () => api.get<SettingsListResponse>('/settings'),
-    history: (k: string, page: number) => api.get<SettingHistoryPage>(`${key(k)}/history`, { query: { page } }),
-    update: (k: string, body: SettingUpdateBody) => api.put<SettingItem>(key(k), body)
+    history: (settingKey: string, page: number) => api.get<SettingHistoryPage>(`${key(settingKey)}/history`, { query: { page } }),
+    update: (settingKey: string, body: SettingUpdateBody) => api.put<SettingItem>(key(settingKey), body)
   }
 }

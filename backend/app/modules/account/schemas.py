@@ -31,26 +31,26 @@ class ActivateInput(BaseModel):
 
     @field_validator("code", "document_type", "document_number", mode="before")
     @classmethod
-    def _strip(cls, v: object) -> object:
-        return v.strip() if isinstance(v, str) else v
+    def _strip(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
 
     @field_validator("username", mode="before")
     @classmethod
-    def _username(cls, v: object) -> object:
-        v = v.strip().lower() if isinstance(v, str) else v
-        if not isinstance(v, str) or not USERNAME_RE.match(v):
+    def _username(cls, value: object) -> object:
+        value = value.strip().lower() if isinstance(value, str) else value
+        if not isinstance(value, str) or not USERNAME_RE.match(value):
             raise ValueError(
                 "el usuario debe tener 3-64 caracteres: minúsculas, dígitos y . _ -"
             )
-        return v
+        return value
 
     @field_validator("email", mode="before")
     @classmethod
-    def _email(cls, v: object) -> object:
-        v = v.strip() if isinstance(v, str) else v
-        if not isinstance(v, str) or not EMAIL_RE.match(v):
+    def _email(cls, value: object) -> object:
+        value = value.strip() if isinstance(value, str) else value
+        if not isinstance(value, str) or not EMAIL_RE.match(value):
             raise ValueError("correo no válido")
-        return v
+        return value
 
 
 class ActivateOutput(BaseModel):
@@ -88,18 +88,18 @@ class ProfileUpdateInput(BaseModel):
 
     @field_validator("first_name", "last_name", mode="before")
     @classmethod
-    def _names(cls, v: object) -> object:
-        return v.strip() if isinstance(v, str) else v
+    def _names(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
 
     @field_validator("email", mode="before")
     @classmethod
-    def _email(cls, v: object) -> object:
-        if v is None:
-            return v
-        v = v.strip() if isinstance(v, str) else v
-        if not isinstance(v, str) or not EMAIL_RE.match(v):
+    def _email(cls, value: object) -> object:
+        if value is None:
+            return value
+        value = value.strip() if isinstance(value, str) else value
+        if not isinstance(value, str) or not EMAIL_RE.match(value):
             raise ValueError("correo no válido")
-        return v
+        return value
 
     @model_validator(mode="after")
     def _not_empty(self) -> "ProfileUpdateInput":

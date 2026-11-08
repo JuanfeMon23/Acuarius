@@ -11,16 +11,16 @@ const err = (details: unknown, status = 422) => new LeoApiError(status, 'validat
 describe('passwordPolicyMessage', () => {
   it('traduce cada code con las cifras de la política', () => {
     const codes = ['too_short', 'too_long', 'no_lowercase', 'no_uppercase', 'no_digit', 'no_symbol']
-    const msg = passwordPolicyMessage(err(codes.map(code => ({ field: 'password', message: 'x', code }))), 'password', POLICY)
-    expect(msg).toBe(
+    const message = passwordPolicyMessage(err(codes.map(code => ({ field: 'password', message: 'x', code }))), 'password', POLICY)
+    expect(message).toBe(
       'La contraseña debe tener al menos 20 caracteres, tener como máximo 64 caracteres, incluir una letra minúscula, '
       + 'incluir una letra mayúscula, incluir un número, incluir un símbolo.'
     )
   })
   it('solo considera el campo pedido', () => {
-    const e = err([{ field: 'new_password', message: 'x', code: 'no_digit' }])
-    expect(passwordPolicyMessage(e, 'password', POLICY)).toBeNull()
-    expect(passwordPolicyMessage(e, 'new_password', POLICY)).toBe('La contraseña debe incluir un número.')
+    const apiError = err([{ field: 'new_password', message: 'x', code: 'no_digit' }])
+    expect(passwordPolicyMessage(apiError, 'password', POLICY)).toBeNull()
+    expect(passwordPolicyMessage(apiError, 'new_password', POLICY)).toBe('La contraseña debe incluir un número.')
   })
   it('otros errores o codes desconocidos devuelven null', () => {
     expect(passwordPolicyMessage(err([{ field: 'password', message: 'x', code: 'raro' }]), 'password', POLICY)).toBeNull()

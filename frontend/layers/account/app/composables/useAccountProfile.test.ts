@@ -27,39 +27,39 @@ beforeEach(() => {
 
 describe('useAccountProfile', () => {
   it('carga perfil y nombre a mostrar', async () => {
-    const p = useAccountProfile()
-    await p.load()
-    expect(p.profile.value?.username).toBe('ana')
-    expect(p.displayName.value).toBe('Ana P.')
-    expect(p.loading.value).toBe(false)
+    const profileApi = useAccountProfile()
+    await profileApi.load()
+    expect(profileApi.profile.value?.username).toBe('ana')
+    expect(profileApi.displayName.value).toBe('Ana P.')
+    expect(profileApi.loading.value).toBe(false)
   })
 
   it('guardar hace PATCH y refresca perfil, /account/me y la sesión', async () => {
-    const p = useAccountProfile()
-    await p.save({ first_name: 'Ana María' })
+    const profileApi = useAccountProfile()
+    await profileApi.save({ first_name: 'Ana María' })
     expect(calls[0]).toEqual({ method: 'PATCH', path: '/account/profile', body: { first_name: 'Ana María' } })
-    expect(calls.map(c => c.path)).toContain('/account/me')
+    expect(calls.map(call => call.path)).toContain('/account/me')
     expect(state.ensure).toHaveBeenCalledWith(true)
   })
 
   it('si el PATCH falla lanza y no refresca', async () => {
     state.fail = new LeoApiError(403, 'invalid_current_password', 'x')
-    const p = useAccountProfile()
-    await expect(p.save({ email: 'n@x.co', current_password: 'mal' })).rejects.toBeInstanceOf(LeoApiError)
+    const profileApi = useAccountProfile()
+    await expect(profileApi.save({ email: 'n@x.co', current_password: 'mal' })).rejects.toBeInstanceOf(LeoApiError)
     expect(calls).toHaveLength(1)
   })
 
   it('cambiar contraseña hace POST con ambos campos', async () => {
-    const p = useAccountProfile()
-    await p.changePassword({ current_password: 'a', new_password: 'b' })
+    const profileApi = useAccountProfile()
+    await profileApi.changePassword({ current_password: 'a', new_password: 'b' })
     expect(calls[0]).toEqual({ method: 'POST', path: '/account/password', body: { current_password: 'a', new_password: 'b' } })
   })
 
   it('un error de carga queda como mensaje legible', async () => {
     state.failGet = new Error('[GET] "http://x": <no response> Failed to fetch')
-    const p = useAccountProfile()
-    await p.load()
-    expect(p.error.value).toContain('No se pudo conectar')
-    expect(p.error.value).not.toContain('<no response>')
+    const profileApi = useAccountProfile()
+    await profileApi.load()
+    expect(profileApi.error.value).toContain('No se pudo conectar')
+    expect(profileApi.error.value).not.toContain('<no response>')
   })
 })

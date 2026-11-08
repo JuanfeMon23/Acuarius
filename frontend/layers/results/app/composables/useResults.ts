@@ -27,7 +27,7 @@ export function useResults() {
   const downloadError = ref<string | null>(null)
 
   const options = computed(() => patientOptions(shares.value))
-  const ownerName = computed(() => options.value.find((o) => o.value === patientId.value)?.label ?? 'Yo')
+  const ownerName = computed(() => options.value.find((option) => option.value === patientId.value)?.label ?? 'Yo')
 
   // Descartar respuestas viejas si el usuario cambió de persona/página mientras cargaba.
   let seq = 0
@@ -81,8 +81,8 @@ export function useResults() {
     detailError.value = null
     detailLoading.value = true
     try {
-      const q = patientId.value ? { patient_id: patientId.value } : undefined
-      detail.value = await api.get<OrderDetail>(`/results/${encodeURIComponent(orderNumber)}`, { query: q })
+      const query = patientId.value ? { patient_id: patientId.value } : undefined
+      detail.value = await api.get<OrderDetail>(`/results/${encodeURIComponent(orderNumber)}`, { query })
     } catch (err) {
       detailError.value = leoErrorMessage(err)
     } finally {
@@ -102,8 +102,8 @@ export function useResults() {
     downloading.value = orderNumber
     downloadError.value = null
     try {
-      const q = patientId.value ? { patient_id: patientId.value } : undefined
-      const blob = await api.get<Blob>(`/results/${encodeURIComponent(orderNumber)}/report.pdf`, { query: q, responseType: 'blob' })
+      const query = patientId.value ? { patient_id: patientId.value } : undefined
+      const blob = await api.get<Blob>(`/results/${encodeURIComponent(orderNumber)}/report.pdf`, { query, responseType: 'blob' })
       downloadBlob(blob, pdfFilename(orderNumber))
       return true
     } catch (err) {
