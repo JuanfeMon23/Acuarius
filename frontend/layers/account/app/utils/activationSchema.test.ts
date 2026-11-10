@@ -42,8 +42,12 @@ describe('activationSchema', () => {
     fails({ code: 'ABCDE' }, 'code')
     fails({ code: 'ABCDE-FGH0K' }, 'code')
   })
+  it('acepta cualquier tipo de documento no vacío: el catálogo lo valida el backend', () => {
+    expect(activationSchema.safeParse({ ...valid, document_type: 'NUEVO' }).success).toBe(true)
+  })
   it('rechaza documento, fecha, usuario y correo inválidos', () => {
     fails({ document_type: '' }, 'document_type')
+    fails({ document_type: '   ' }, 'document_type')
     fails({ document_number: '12.345' }, 'document_number')
     fails({ birth_date: '2999-01-01' }, 'birth_date')
     fails({ birth_date: '' }, 'birth_date')

@@ -13,14 +13,21 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import Base
-from app.core.db.mixins import CreatedAt, UUIDv7PK
-
-MEMBERSHIP_STATUSES = ("active", "left", "removed")
-INVITATION_STATUSES = ("pending", "accepted", "rejected", "cancelled", "expired")
+from app.core.db.mixins import CatalogMixin, CreatedAt, UUIDv7PK
 
 
-def _in(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(value) for value in values)})"
+class FamilyMembershipStatus(CatalogMixin, Base):
+    """Catalogo de estados de membresia. Los codigos `active`, `left` y
+    `removed` los usan las reglas del servicio y los CHECK de coherencia."""
+
+    __tablename__ = "family_membership_statuses"
+
+
+class FamilyInvitationStatus(CatalogMixin, Base):
+    """Catalogo de estados de invitacion (`pending`, `accepted`, `rejected`,
+    `cancelled`, `expired`)."""
+
+    __tablename__ = "family_invitation_statuses"
 
 
 def _patient_fk() -> ForeignKey:
@@ -53,7 +60,6 @@ class FamilyGroup(UUIDv7PK, CreatedAt, Base):
 class FamilyMembership(UUIDv7PK, Base):
     __tablename__ = "family_memberships"
     __table_args__ = (
-        CheckConstraint(_in("status", MEMBERSHIP_STATUSES), name="status_valid"),
         CheckConstraint(
             "(status = 'active' AND left_at IS NULL) "
             "OR (status <> 'active' AND left_at IS NOT NULL)",
@@ -70,6 +76,7 @@ class FamilyMembership(UUIDv7PK, Base):
             postgresql_where=text("status = 'active'"),
         ),
         Index("ix_family_memberships_group_id", "group_id"),
+        Index("ix_family_memberships_status", "status"),
     )
 
     group_id: Mapped[uuid.UUID] = mapped_column(
@@ -78,7 +85,9 @@ class FamilyMembership(UUIDv7PK, Base):
     patient_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), _patient_fk(), nullable=False
     )
-    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(64), ForeignKey("family_membership_statuses.code"), nullable=False
+    )
     joined_at: Mapped[datetime] = _tstz()
     left_at: Mapped[datetime | None] = _tstz(nullable=True)
 
@@ -89,7 +98,6 @@ class FamilyInvitation(UUIDv7PK, CreatedAt, Base):
         CheckConstraint(
             "inviter_patient_id <> invitee_patient_id", name="inviter_not_invitee"
         ),
-        CheckConstraint(_in("status", INVITATION_STATUSES), name="status_valid"),
         # 'expired' puede resolverse sin respuesta explicita (responded_at libre).
         CheckConstraint(
             "(status = 'pending' AND responded_at IS NULL) "
@@ -107,6 +115,7 @@ class FamilyInvitation(UUIDv7PK, CreatedAt, Base):
             postgresql_where=text("status = 'pending'"),
         ),
         Index("ix_family_invitations_invitee_patient_id", "invitee_patient_id"),
+        Index("ix_family_invitations_status", "status"),
     )
 
     group_id: Mapped[uuid.UUID] = mapped_column(
@@ -119,7 +128,10 @@ class FamilyInvitation(UUIDv7PK, CreatedAt, Base):
         UUID(as_uuid=True), _patient_fk(), nullable=False
     )
     status: Mapped[str] = mapped_column(
-        String(16), server_default=text("'pending'"), nullable=False
+        String(64),
+        ForeignKey("family_invitation_statuses.code"),
+        server_default=text("'pending'"),
+        nullable=False,
     )
     expires_at: Mapped[datetime] = _tstz()
     responded_at: Mapped[datetime | None] = _tstz(nullable=True)

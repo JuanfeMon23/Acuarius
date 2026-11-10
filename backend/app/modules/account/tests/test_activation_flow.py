@@ -253,3 +253,15 @@ async def test_activation_limits_come_from_settings(client, setting):
     for _ in range(3):
         assert (await client.post(URL, json=bad)).status_code == 400
     assert (await client.post(URL, json=bad)).status_code == 429
+
+
+@pytest.mark.parametrize("document_type", ["OLD", "ZZ"])
+async def test_unknown_or_inactive_document_type_is_422_and_code_not_consumed(
+    client, incubus, leo_users, document_type
+):
+    response = await client.post(URL, json={**GOOD, "document_type": document_type})
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["details"][0]["field"] == "document_type"
+    assert incubus.consumed == set()
+    assert leo_users.bodies == []

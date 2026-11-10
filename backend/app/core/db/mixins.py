@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, String, text
+from sqlalchemy import Boolean, DateTime, Integer, String, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
@@ -28,10 +28,14 @@ class Timestamps:
 
 
 class CatalogMixin(UUIDv7PK, Timestamps):
-    """Catalogo parametrizable: `code` unico, nombre y `is_active` (nada se borra)."""
+    """Catalogo parametrizable: `code` unico (lo referencian las FK), nombre
+    visible, `sort_order` e `is_active` (nada se borra)."""
 
     code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
+    sort_order: Mapped[int] = mapped_column(
+        Integer, server_default=text("0"), nullable=False
+    )
     is_active: Mapped[bool] = mapped_column(
         Boolean, server_default=text("true"), nullable=False
     )

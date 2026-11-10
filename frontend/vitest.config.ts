@@ -19,6 +19,7 @@ export default defineVitestConfig({
     },
     include: [
       'app/components/**/*.test.ts',
+      'app/composables/**/*.test.ts',
       'app/layouts/**/*.test.ts',
       'app/pages/**/*.test.ts',
       'app/utils/leoConfig.test.ts',

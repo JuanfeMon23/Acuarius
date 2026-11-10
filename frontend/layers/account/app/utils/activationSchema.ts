@@ -15,16 +15,6 @@ export function maskActivationCode(raw: string): string {
 /** Código sin guion ni espacios, como se envía. */
 export const normalizeActivationCode = (value: string) => value.replace(/[^A-Za-z0-9]/g, '').toUpperCase()
 
-export const DOCUMENT_TYPES = [
-  { value: 'CC', label: 'Cédula de ciudadanía' },
-  { value: 'TI', label: 'Tarjeta de identidad' },
-  { value: 'CE', label: 'Cédula de extranjería' },
-  { value: 'PA', label: 'Pasaporte' },
-  { value: 'RC', label: 'Registro civil' },
-  { value: 'PEP', label: 'Permiso especial de permanencia' },
-  { value: 'PPT', label: 'Permiso por protección temporal' }
-] as const
-
 export const USERNAME_RE = /^[a-z0-9]([a-z0-9._-]{1,62})[a-z0-9]$/
 export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
@@ -39,7 +29,7 @@ export const activationSchema = (policy: () => PasswordPolicy) => z.object({
     z.string().length(CODE_LENGTH, 'Escribe el código completo (10 caracteres, como en tu comprobante).')
       .refine((value) => [...value].every((char) => CODE_ALPHABET.includes(char)), 'El código tiene caracteres que no existen en los códigos del laboratorio.')
   ),
-  document_type: z.enum(DOCUMENT_TYPES.map((documentType) => documentType.value) as [string, ...string[]], { errorMap: () => ({ message: 'Elige el tipo de documento.' }) }),
+  document_type: required('Elige el tipo de documento.'),
   document_number: required('Escribe tu número de documento.').regex(/^[A-Za-z0-9]{3,20}$/, 'Usa solo letras y números, sin puntos ni espacios.'),
   birth_date: required('Indica tu fecha de nacimiento.').refine((value) => {
     const date = new Date(`${value}T00:00:00`)

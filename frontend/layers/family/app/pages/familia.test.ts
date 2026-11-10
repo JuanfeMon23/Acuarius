@@ -16,6 +16,14 @@ const { family } = vi.hoisted(() => ({
 }))
 mockNuxtImport('useFamily', () => () => family)
 
+const { documentTypes } = vi.hoisted(() => ({
+  documentTypes: {
+    options: { value: [{ value: 'CC', label: 'CC · Cédula de ciudadanía' }] as unknown[] },
+    loading: { value: false }, error: { value: null as string | null }, load: () => {}
+  }
+}))
+mockNuxtImport('useDocumentTypes', () => () => documentTypes)
+
 family.overview.value = {
   group: {
     members: [
@@ -48,5 +56,25 @@ describe('/familia: controles condicionados por permiso', () => {
     await flushPromises()
     for (const text of ACTION_TEXTS) expect(wrapper.text()).toContain(text)
     expect(wrapper.find('input[type=checkbox]').exists()).toBe(true)
+  })
+
+  it('el formulario de invitación ofrece los tipos de documento del catálogo', async () => {
+    documentTypes.error.value = null
+    signInWith([TAGS.family.view, TAGS.family.invite])
+    const wrapper = await mountSuspended(FamiliaPage)
+    await flushPromises()
+    expect(wrapper.find('select').text()).toContain('CC · Cédula de ciudadanía')
+    expect(wrapper.find('[data-testid=document-types-error]').exists()).toBe(false)
+  })
+
+  it('si el catálogo no carga muestra el error con opción de reintentar', async () => {
+    documentTypes.options.value = []
+    documentTypes.error.value = 'No pudimos cargar los tipos de documento.'
+    signInWith([TAGS.family.view, TAGS.family.invite])
+    const wrapper = await mountSuspended(FamiliaPage)
+    await flushPromises()
+    const alert = wrapper.find('[data-testid=document-types-error]')
+    expect(alert.text()).toContain('No pudimos cargar los tipos de documento.')
+    expect(alert.text()).toContain('Reintentar')
   })
 })

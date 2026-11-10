@@ -44,10 +44,20 @@ export interface OrderDetail {
 
 export const PAGE_SIZE = 10
 
-export function statusLabel(status: string): { label: string, variant: 'success' | 'warning' | 'neutral' } {
-  if (status === 'finalizada') return { label: 'Resultados listos', variant: 'success' }
-  if (status === 'en_proceso') return { label: 'En proceso', variant: 'warning' }
-  return { label: 'En revisión', variant: 'neutral' }
+export type BadgeVariant = 'success' | 'warning' | 'danger' | 'neutral'
+
+export interface CatalogStatus { code: string, name: string, is_terminal: boolean }
+export interface CatalogFlag { code: string, name: string, variant: 'success' | 'warning' | 'danger', show_in_report: boolean }
+
+/**
+ * Etiqueta del estado de la orden buscando su `code` en el catálogo: `name` como
+ * texto; terminal = éxito, el resto = en curso (advertencia). Si el `code` no está
+ * (catálogo sin cargar o estado nuevo) se muestra el código crudo, en neutro.
+ */
+export function statusLabel(status: string, catalog: readonly CatalogStatus[]): { label: string, variant: BadgeVariant } {
+  const entry = catalog.find((candidate) => candidate.code === status)
+  if (!entry) return { label: status, variant: 'neutral' }
+  return { label: entry.name, variant: entry.is_terminal ? 'success' : 'warning' }
 }
 
 /** "Hemograma, Glicemia y 2 más" */
@@ -58,17 +68,16 @@ export function testsSummary(tests: string[], max = 3): string {
   return `${tests.slice(0, max).join(', ')} y ${more} más`
 }
 
-const FLAGS: Record<string, { label: string, tone: 'warning' | 'danger' }> = {
-  low: { label: 'Bajo', tone: 'warning' },
-  high: { label: 'Alto', tone: 'warning' },
-  critical_low: { label: 'Muy bajo', tone: 'danger' },
-  critical_high: { label: 'Muy alto', tone: 'danger' },
-  abnormal: { label: 'Fuera de lo esperado', tone: 'warning' }
-}
-
-/** Etiqueta de la marca del resultado; `null` si es normal o no hay marca. */
-export function flagInfo(flag: string | null | undefined) {
-  return (flag && FLAGS[flag]) || null
+/**
+ * Marca del resultado según el catálogo: `name` como etiqueta y `variant` como color.
+ * `null` si no hay marca o el catálogo indica que no se muestra (`show_in_report: false`,
+ * p. ej. normal); un `code` ausente del catálogo se muestra crudo, en neutro.
+ */
+export function flagInfo(flag: string | null | undefined, catalog: readonly CatalogFlag[]): { label: string, tone: BadgeVariant } | null {
+  if (!flag) return null
+  const entry = catalog.find((candidate) => candidate.code === flag)
+  if (!entry) return { label: flag, tone: 'neutral' }
+  return entry.show_in_report ? { label: entry.name, tone: entry.variant } : null
 }
 
 /** Valor listo para mostrar: Sí/No, etiqueta de la opción elegida o el valor con su unidad. */

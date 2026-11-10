@@ -15,6 +15,11 @@
 
     <UiAlert v-if="resultsApi.downloadError.value && !selected" variant="danger" title="No se pudo descargar el PDF" :message="resultsApi.downloadError.value" />
 
+    <div v-if="orderStatuses.error.value" class="space-y-3">
+      <UiAlert variant="warning" title="No pudimos cargar los nombres de los estados" :message="orderStatuses.error.value" />
+      <UiButton variant="secondary" @click="orderStatuses.load()">Intentar de nuevo</UiButton>
+    </div>
+
     <!-- Error de carga -->
     <div v-if="resultsApi.error.value" class="space-y-3">
       <UiAlert variant="danger" title="No pudimos cargar los resultados" :message="resultsApi.error.value" />
@@ -50,7 +55,7 @@
             <div class="space-y-3">
               <div class="flex items-start justify-between gap-2">
                 <p class="font-semibold">{{ formatDateTime(order.date) }}</p>
-                <UiStatusBadge dot :variant="statusLabel(order.status).variant" :label="statusLabel(order.status).label" />
+                <UiStatusBadge dot :variant="statusOf(order.status).variant" :label="statusOf(order.status).label" />
               </div>
               <p class="text-sm text-text-muted">{{ testsSummary(order.tests) }}</p>
               <div class="flex flex-wrap gap-2">
@@ -86,7 +91,7 @@
         <template #cell-date="{ row }">{{ formatDateTime(row.date) }}</template>
         <template #cell-tests="{ row }">{{ testsSummary(row.tests, 4) }}</template>
         <template #cell-status="{ row }">
-          <UiStatusBadge dot :variant="statusLabel(row.status).variant" :label="statusLabel(row.status).label" />
+          <UiStatusBadge dot :variant="statusOf(row.status).variant" :label="statusOf(row.status).label" />
         </template>
         <template #cell-actions="{ row }">
           <div class="flex justify-end gap-2">
@@ -133,6 +138,8 @@ const columns: UiDataTableColumn<Row>[] = [
 ]
 
 const resultsApi = useResults()
+const orderStatuses = useOrderStatuses()
+const statusOf = (status: string) => statusLabel(status, orderStatuses.statuses.value)
 const selected = ref<string | null>(null)
 const rows = computed<Row[]>(() => (resultsApi.data.value?.items ?? []).map((order) => ({ ...order, actions: '' })))
 const selectedHasPdf = computed(() => !!resultsApi.data.value?.items.find((order) => order.order_number === selected.value)?.has_pdf)

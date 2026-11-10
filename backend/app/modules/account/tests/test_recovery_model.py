@@ -45,8 +45,51 @@ async def test_valid_reasons(session, reason):
 
 async def test_reason_invalid(session):
     await expect_violation(
-        session, rec(reason="otro"), "ck_activation_recovery_reason_valid"
+        session,
+        rec(reason="otro"),
+        "fk_activation_recovery_reason_activation_recovery_reasons",
     )
+
+
+async def test_reasons_catalog_seeded_with_same_codes(session):
+    rows = (
+        await session.execute(
+            text(
+                "SELECT code, name, sort_order, is_active "
+                "FROM activation_recovery_reasons ORDER BY sort_order"
+            )
+        )
+    ).all()
+    assert [row.code for row in rows] == [
+        "leo_conflict",
+        "leo_weak_password",
+        "leo_unavailable",
+        "db_error",
+    ]
+    assert all(row.name and row.is_active for row in rows)
+    assert [row.sort_order for row in rows] == sorted({row.sort_order for row in rows})
+
+
+async def test_reason_catalog_code_unique_and_referenced_row_not_deletable(session):
+    session.add(rec(reason="db_error"))
+    await session.flush()
+    for sql, constraint in (
+        (
+            (
+                "INSERT INTO activation_recovery_reasons (code, name) "
+                "VALUES ('db_error', 'x')"
+            ),
+            "uq_activation_recovery_reasons_code",
+        ),
+        (
+            "DELETE FROM activation_recovery_reasons WHERE code = 'db_error'",
+            "fk_activation_recovery_reason_activation_recovery_reasons",
+        ),
+    ):
+        with pytest.raises(IntegrityError) as exc:
+            async with session.begin_nested():
+                await session.execute(text(sql))
+        assert constraint in str(exc.value)
 
 
 async def test_reference_unique(session):
@@ -97,6 +140,16 @@ def _alembic(*args: str) -> None:
         check=True,
         capture_output=True,
     )
+
+
+def test_migration_0005_up_down_up_restores_check_tuples():
+    # Sin sesion: DDL real sobre la BD de pruebas; termina en head.
+    try:
+        _alembic("downgrade", "0004")
+        _alembic("upgrade", "head")
+        _alembic("downgrade", "0004")
+    finally:
+        _alembic("upgrade", "head")
 
 
 def test_migration_0002_up_down_up():

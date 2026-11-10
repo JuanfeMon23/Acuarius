@@ -75,8 +75,12 @@
           <!-- Paso 2 -->
           <div v-show="step === 1" class="space-y-4">
             <UiFormField name="document_type" label="Tipo de documento" required>
-              <UiSelect :options="documentOptions" placeholder="Elige una opción" />
+              <UiSelect :options="documentTypes.options.value" :disabled="documentTypes.loading.value" placeholder="Elige una opción" />
             </UiFormField>
+            <UiAlert v-if="documentTypes.error.value" variant="danger" data-testid="document-types-error">
+              <p>{{ documentTypes.error.value }}</p>
+              <UiButton variant="secondary" size="sm" class="mt-2" @click="documentTypes.load()">Reintentar</UiButton>
+            </UiAlert>
             <UiFormField name="document_number" label="Número de documento" hint="Solo números y letras, sin puntos." required>
               <UiTextInput autocomplete="off" inputmode="text" />
             </UiFormField>
@@ -121,7 +125,7 @@
 </template>
 
 <script setup lang="ts">
-import { ACTIVATION_STEPS, DOCUMENT_TYPES, maskActivationCode } from '../utils/activationSchema'
+import { ACTIVATION_STEPS, maskActivationCode } from '../utils/activationSchema'
 
 // Página PÚBLICA: no exige sesión de Leo; usa el layout sin menú.
 definePageMeta({ layout: 'public', leo: { public: true } })
@@ -129,7 +133,7 @@ useHead({ title: 'Activar mi cuenta' })
 
 const { form, step, failure, createdUsername, secondsLeft, policy, next, back, submit } = useActivation()
 const headingRef = ref<HTMLElement | null>(null)
-const documentOptions = DOCUMENT_TYPES.map((documentType) => ({ value: documentType.value, label: `${documentType.value} · ${documentType.label}` }))
+const documentTypes = useDocumentTypes()
 const today = new Date().toISOString().slice(0, 10)
 
 const alertVariant = computed(() => (failure.value?.kind === 'recovery' || failure.value?.kind === 'rate' ? 'warning' : 'danger'))

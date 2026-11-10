@@ -101,9 +101,13 @@
           <form class="space-y-4" novalidate @submit.prevent="onInvite">
             <UiAlert v-if="inviteNotice" variant="info" :message="inviteNotice" data-testid="invite-notice" />
             <UiAlert v-if="invite.formError.value" variant="danger" :message="invite.formError.value" />
+            <UiAlert v-if="documentTypes.error.value" variant="danger" data-testid="document-types-error">
+              <p>{{ documentTypes.error.value }}</p>
+              <UiButton variant="secondary" size="sm" class="mt-2" @click="documentTypes.load()">Reintentar</UiButton>
+            </UiAlert>
             <div class="grid gap-4 sm:grid-cols-2">
               <UiFormField name="document_type" label="Tipo de documento" required>
-                <UiSelect :options="INVITE_DOCUMENT_TYPES" placeholder="Elige una opción" />
+                <UiSelect :options="documentTypes.options.value" :disabled="documentTypes.loading.value" placeholder="Elige una opción" />
               </UiFormField>
               <UiFormField name="document_number" label="Número de documento" required>
                 <UiTextInput autocomplete="off" />
@@ -153,13 +157,14 @@
 </template>
 
 <script setup lang="ts">
-import { INVITE_DOCUMENT_TYPES, canRemove, expiryText, inviteSchema, isSharingWith } from '../utils/familyView'
+import { canRemove, expiryText, inviteSchema, isSharingWith } from '../utils/familyView'
 import type { Member } from '../utils/familyView'
 
 definePageMeta({ leo: { tag: 'acuarius.family.view' } })
 useHead({ title: 'Mi familia' })
 
 const familyApi = useFamily()
+const documentTypes = useDocumentTypes()
 const overview = computed(() => familyApi.overview.value)
 const leaveOpen = ref(false)
 const toRemove = ref<Member | null>(null)

@@ -17,18 +17,8 @@ export interface FamilyOverview {
 /** Mensaje neutro de invitación: igual exista o no la persona (no permite averiguar quién está registrado). */
 export const NEUTRAL_INVITE_MESSAGE = 'Si la persona está registrada, recibirá la invitación.'
 
-export const INVITE_DOCUMENT_TYPES = [
-  { value: 'CC', label: 'CC · Cédula de ciudadanía' },
-  { value: 'TI', label: 'TI · Tarjeta de identidad' },
-  { value: 'CE', label: 'CE · Cédula de extranjería' },
-  { value: 'PA', label: 'PA · Pasaporte' },
-  { value: 'RC', label: 'RC · Registro civil' },
-  { value: 'PEP', label: 'PEP · Permiso especial de permanencia' },
-  { value: 'PPT', label: 'PPT · Permiso por protección temporal' }
-]
-
 export const inviteSchema = z.object({
-  document_type: z.enum(INVITE_DOCUMENT_TYPES.map((documentType) => documentType.value) as [string, ...string[]], { errorMap: () => ({ message: 'Elige el tipo de documento.' }) }),
+  document_type: z.string({ required_error: 'Elige el tipo de documento.' }).trim().min(1, 'Elige el tipo de documento.'),
   document_number: z.string({ required_error: 'Escribe el número de documento.' }).trim().min(1, 'Escribe el número de documento.')
     .regex(/^[A-Za-z0-9]{3,20}$/, 'Usa solo letras y números, sin puntos ni espacios.')
 })

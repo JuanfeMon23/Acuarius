@@ -118,6 +118,18 @@ async def active_of(session, patient: Patient) -> list[FamilyMembership]:
 # --- invitar ----------------------------------------------------------------
 
 
+@pytest.mark.parametrize("document_type", ["OLD", "ZZ"])
+async def test_invite_with_unknown_or_inactive_document_type_is_422(
+    client, session, leo, document_type
+):
+    patient = await mk(session, "1")
+    login(leo, patient)
+    response = await invite(client, "2", document_type)
+    assert response.status_code == 422
+    assert response.json()["details"][0]["field"] == "document_type"
+    assert await active_of(session, patient) == []
+
+
 async def test_invite_creates_group_and_pending_invitation(client, session, leo):
     patient_a, patient_b = await mk(session, "1"), await mk(session, "2")
     login(leo, patient_a)

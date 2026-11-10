@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     DateTime,
+    ForeignKey,
     Index,
     String,
     UniqueConstraint,
@@ -17,7 +18,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import Base
-from app.core.db.mixins import CreatedAt, UUIDv7PK
+from app.core.db.mixins import CatalogMixin, CreatedAt, UUIDv7PK
 
 
 class Patient(UUIDv7PK, CreatedAt, Base):
@@ -39,12 +40,12 @@ class Patient(UUIDv7PK, CreatedAt, Base):
     display_name: Mapped[str] = mapped_column(String(80), nullable=False)
 
 
-RECOVERY_REASONS = (
-    "leo_conflict",
-    "leo_weak_password",
-    "leo_unavailable",
-    "db_error",
-)
+class ActivationRecoveryReason(CatalogMixin, Base):
+    """Catalogo de motivos por los que una activacion queda en la cola de
+    recuperacion (`leo_conflict`, `leo_weak_password`, `leo_unavailable`,
+    `db_error`)."""
+
+    __tablename__ = "activation_recovery_reasons"
 
 
 class ActivationRecovery(UUIDv7PK, CreatedAt, Base):
@@ -55,15 +56,10 @@ class ActivationRecovery(UUIDv7PK, CreatedAt, Base):
     __tablename__ = "activation_recovery"
     __table_args__ = (
         CheckConstraint(
-            "reason IN ({})".format(
-                ", ".join(repr(recovery_reason) for recovery_reason in RECOVERY_REASONS)
-            ),
-            name="reason_valid",
-        ),
-        CheckConstraint(
             "resolved_at IS NULL OR resolved_at >= created_at",
             name="resolved_after_created",
         ),
+        Index("ix_activation_recovery_reason", "reason"),
         Index(
             "ix_activation_recovery_unresolved",
             "created_at",
@@ -72,7 +68,9 @@ class ActivationRecovery(UUIDv7PK, CreatedAt, Base):
     )
 
     reference: Mapped[str] = mapped_column(String(24), unique=True, nullable=False)
-    reason: Mapped[str] = mapped_column(String(32), nullable=False)
+    reason: Mapped[str] = mapped_column(
+        String(64), ForeignKey("activation_recovery_reasons.code"), nullable=False
+    )
     patient_document_type: Mapped[str] = mapped_column(String(16), nullable=False)
     patient_document_number: Mapped[str] = mapped_column(String(32), nullable=False)
     resolved_at: Mapped[datetime | None] = mapped_column(

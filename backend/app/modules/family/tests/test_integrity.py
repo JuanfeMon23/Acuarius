@@ -218,7 +218,7 @@ async def test_membership_invalid_status_rejected(session):
     await expect_violation(
         session,
         membership(family_group, patient_a, "banned"),
-        "ck_family_memberships_status_valid",
+        "fk_family_memberships_status_family_membership_statuses",
     )
 
 
@@ -307,12 +307,46 @@ async def test_invitation_to_self_rejected(session):
 async def test_invitation_invalid_status_rejected(session):
     patient_a, patient_b = await patient(session), await patient(session)
     family_group = await group(session, patient_a)
-    # Tambien incumple la coherencia estado/respuesta; basta con que la BD lo rechace.
+    # El CHECK de coherencia estado/respuesta salta antes que la FK; basta con
+    # que la BD rechace el codigo inexistente.
     await expect_violation(
         session,
         invitation(family_group, patient_a, patient_b, "maybe"),
-        "ck_family_invitations_",
+        "ck_family_invitations_status_responded_coherent",
     )
+
+
+async def test_referenced_status_code_cannot_be_deleted_from_catalog(session):
+    patient_a, patient_b = await patient(session), await patient(session)
+    family_group = await group(session, patient_a)
+    session.add(invitation(family_group, patient_a, patient_b))
+    await session.flush()
+    with pytest.raises(IntegrityError) as exc:
+        async with session.begin_nested():
+            await session.execute(
+                text("DELETE FROM family_invitation_statuses WHERE code = 'pending'")
+            )
+    assert "fk_family_invitations_status_family_invitation_statuses" in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    ("table", "codes"),
+    [
+        ("family_membership_statuses", ["active", "left", "removed"]),
+        (
+            "family_invitation_statuses",
+            ["pending", "accepted", "rejected", "cancelled", "expired"],
+        ),
+    ],
+)
+async def test_status_catalogs_seeded_with_same_codes(session, table, codes):
+    rows = (
+        await session.execute(
+            text(f"SELECT code, name, is_active FROM {table} ORDER BY sort_order")
+        )
+    ).all()
+    assert [row.code for row in rows] == codes
+    assert all(row.name and row.is_active for row in rows)
 
 
 async def test_pending_invitation_with_responded_at_rejected(session):

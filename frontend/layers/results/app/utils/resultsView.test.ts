@@ -1,20 +1,38 @@
 import { describe, expect, it } from 'vitest'
 import { displayValue, flagInfo, listQuery, patientOptions, pdfFilename, reportableRows, statusLabel, testsSummary } from './resultsView'
 
+const STATUSES = [
+  { code: 'finalizada', name: 'Finalizada', is_terminal: true },
+  { code: 'en_laboratorio', name: 'En laboratorio', is_terminal: false }
+]
+const FLAGS = [
+  { code: 'normal', name: 'Normal', variant: 'success' as const, show_in_report: false },
+  { code: 'critical_high', name: 'Muy alto', variant: 'danger' as const, show_in_report: true },
+  { code: 'low', name: 'Bajo', variant: 'warning' as const, show_in_report: true }
+]
+
 describe('resultsView', () => {
-  it('estado legible', () => {
-    expect(statusLabel('finalizada').label).toBe('Resultados listos')
-    expect(statusLabel('otro').variant).toBe('neutral')
+  it('estado: etiqueta por name y color por is_terminal', () => {
+    expect(statusLabel('finalizada', STATUSES)).toEqual({ label: 'Finalizada', variant: 'success' })
+    expect(statusLabel('en_laboratorio', STATUSES)).toEqual({ label: 'En laboratorio', variant: 'warning' })
+  })
+  it('estado ausente del catálogo muestra el code crudo en neutro', () => {
+    expect(statusLabel('otro', STATUSES)).toEqual({ label: 'otro', variant: 'neutral' })
+    expect(statusLabel('finalizada', [])).toEqual({ label: 'finalizada', variant: 'neutral' })
   })
   it('resumen de pruebas', () => {
     expect(testsSummary([])).toBe('Sin pruebas registradas')
     expect(testsSummary(['A', 'B'])).toBe('A, B')
     expect(testsSummary(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C y 2 más')
   })
-  it('marcas: normal no muestra etiqueta', () => {
-    expect(flagInfo('normal')).toBeNull()
-    expect(flagInfo(null)).toBeNull()
-    expect(flagInfo('critical_high')).toEqual({ label: 'Muy alto', tone: 'danger' })
+  it('marcas: name y variant del catálogo; show_in_report=false no se muestra', () => {
+    expect(flagInfo('normal', FLAGS)).toBeNull()
+    expect(flagInfo(null, FLAGS)).toBeNull()
+    expect(flagInfo('critical_high', FLAGS)).toEqual({ label: 'Muy alto', tone: 'danger' })
+    expect(flagInfo('low', FLAGS)).toEqual({ label: 'Bajo', tone: 'warning' })
+  })
+  it('marca ausente del catálogo muestra el code crudo en neutro', () => {
+    expect(flagInfo('rara', FLAGS)).toEqual({ label: 'rara', tone: 'neutral' })
   })
   it('valor mostrado', () => {
     const base = { code: 'x', name: 'x' }

@@ -22,7 +22,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import rate_limit, runtime_settings
 from app.core.database import get_session
+from app.core.document_types import DocumentTypes, get_document_types
 from app.core.incubus import IncubusDelivery, get_incubus
+from app.core.incubus_catalogs import IncubusCatalogs, get_incubus_catalogs
 from app.core.leo import auth
 from app.core.leo import catalog as leo_catalog
 from app.core.service_client import ServiceClient
@@ -124,6 +126,45 @@ class FakeIncubus:
     calls: list[str] = field(default_factory=list)
     rate_limited: bool = False
     down: bool = False
+    # `GET /api/v1/catalogs/{slug}`: filas por slug (estados de orden, marcas).
+    catalogs: dict[str, list[dict]] = field(
+        default_factory=lambda: {
+            "queue-statuses": [
+                {
+                    "code": "finalizada",
+                    "name": "Finalizada",
+                    "sort_order": 20,
+                    "is_active": True,
+                    "is_terminal": True,
+                },
+                {
+                    "code": "en_proceso",
+                    "name": "En proceso",
+                    "sort_order": 10,
+                    "is_active": True,
+                    "is_terminal": False,
+                },
+            ],
+            "result-flags": [
+                {
+                    "code": "H",
+                    "name": "Alto",
+                    "sort_order": 10,
+                    "is_active": True,
+                    "variant": "danger",
+                    "show_in_report": True,
+                },
+                {
+                    "code": "N",
+                    "name": "Normal",
+                    "sort_order": 5,
+                    "is_active": True,
+                    "variant": "success",
+                    "show_in_report": False,
+                },
+            ],
+        }
+    )
 
     def add_activation(self, code, doc_type, doc_number, birth, **person) -> None:
         self.codes[(code, doc_type, doc_number, birth)] = {
@@ -167,6 +208,10 @@ class FakeIncubus:
                 self.consumed.add(key)
                 return httpx.Response(200, json=self.codes[key])
             return httpx.Response(404, json={"code": "not_found"})
+        if path.startswith("/api/v1/catalogs/"):
+            return httpx.Response(
+                200, json=self.catalogs.get(path.rsplit("/", 1)[1], [])
+            )
         parts = path.removeprefix(base).strip("/").split("/")
         if parts[0] == "patients" and parts[-1] == "orders":
             numbers = self.orders.get((parts[1], parts[2]), [])
@@ -229,6 +274,33 @@ class FakeLeoUsers:
         )
 
 
+@dataclass
+class FakeLeoDocumentTypes:
+    """`GET /document-types` de Leo: catalogo con activos e inactivos; `down`
+    simula Leo caido; `calls` cuenta las consultas (prueba de cache)."""
+
+    items: list[dict[str, Any]] = field(
+        default_factory=lambda: [
+            {"code": "TI", "name": "Tarjeta de identidad", "sort_order": 30},
+            {"code": "CC", "name": "Cédula de ciudadanía", "sort_order": 10},
+            {"code": "CE", "name": "Cédula de extranjería", "sort_order": 20},
+            {"code": "OLD", "name": "Obsoleto", "sort_order": 90, "is_active": False},
+        ]
+    )
+    down: bool = False
+    calls: int = 0
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path == "/api/v1/document-types"
+        self.calls += 1
+        if self.down:
+            return httpx.Response(503)
+        return httpx.Response(
+            200, json=[{"is_active": True, **item} for item in self.items]
+        )
+
+
 @pytest.fixture
 def setting(monkeypatch: pytest.MonkeyPatch):
     """`setting("clave", valor)` fija un ajuste solo para esta prueba (en la
@@ -252,25 +324,39 @@ def leo_users() -> FakeLeoUsers:
     return FakeLeoUsers()
 
 
+@pytest.fixture
+def leo_document_types() -> FakeLeoDocumentTypes:
+    return FakeLeoDocumentTypes()
+
+
 @pytest_asyncio.fixture
 async def client(
     session: AsyncSession,
     leo: FakeLeo,
     incubus: FakeIncubus,
     leo_users: FakeLeoUsers,
+    leo_document_types: FakeLeoDocumentTypes,
 ) -> AsyncGenerator[AsyncClient]:
-    inc = IncubusDelivery(
-        ServiceClient(
-            "http://incubus.test",
-            audience="incubus",
-            transport=httpx.MockTransport(incubus.handler),
-        )
+    incubus_client = ServiceClient(
+        "http://incubus.test",
+        audience="incubus",
+        transport=httpx.MockTransport(incubus.handler),
     )
+    inc = IncubusDelivery(incubus_client)
+    catalogs = IncubusCatalogs.from_client(incubus_client)
     users = LeoUsers(
         ServiceClient(
             "http://leo.test/api/v1",
             audience="leo",
             transport=httpx.MockTransport(leo_users.handler),
+        )
+    )
+
+    document_types = DocumentTypes(
+        ServiceClient(
+            "http://leo.test/api/v1",
+            audience="leo",
+            transport=httpx.MockTransport(leo_document_types.handler),
         )
     )
 
@@ -288,11 +374,20 @@ async def client(
     app.dependency_overrides[get_recovery_sessions] = lambda: recovery_maker
     app.dependency_overrides[get_incubus] = lambda: inc
     app.dependency_overrides[get_leo_users] = lambda: users
+    app.dependency_overrides[get_document_types] = lambda: document_types
+    app.dependency_overrides[get_incubus_catalogs] = lambda: catalogs
     rate_limit.reset()
     transport = ASGITransport(app=app, client=("203.0.113.9", 5000))
     async with AsyncClient(
         transport=transport, base_url="http://acuarius.test"
     ) as client:
         yield client
-    for dep in (get_session, get_recovery_sessions, get_incubus, get_leo_users):
+    for dep in (
+        get_session,
+        get_recovery_sessions,
+        get_incubus,
+        get_leo_users,
+        get_document_types,
+        get_incubus_catalogs,
+    ):
         app.dependency_overrides.pop(dep, None)

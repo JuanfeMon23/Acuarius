@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import audit, rate_limit, runtime_settings
 from app.core.database import AsyncSessionLocal
+from app.core.document_types import DocumentTypesDep
 from app.core.exceptions import AppError, UpstreamError
 from app.core.incubus import Incubus
 from app.core.leo import auth
@@ -143,11 +144,12 @@ async def activate(
     incubus: Incubus,
     leo_users: LeoUsersDep,
     recovery_sessions: RecoverySessions,
+    document_types: DocumentTypesDep,
 ) -> ActivateOutput:
     ip = _client_ip(request)
-    doc_type = body.document_type.upper()
     doc_number = body.document_number
-    await _check_rate_limit(ip, doc_type, doc_number)
+    await _check_rate_limit(ip, body.document_type.upper(), doc_number)
+    doc_type = await document_types.require_active(body.document_type)
     await enforce_password(body.password.get_secret_value(), "password")
 
     # Ya registrado: misma respuesta neutra y el codigo NO se consume.

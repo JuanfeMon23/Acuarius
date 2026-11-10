@@ -29,6 +29,7 @@ describe('familyView', () => {
   it('valida la invitación', () => {
     expect(inviteSchema.safeParse({ document_type: 'CC', document_number: '123456' }).success).toBe(true)
     expect(inviteSchema.safeParse({ document_type: '', document_number: '123456' }).success).toBe(false)
+    expect(inviteSchema.safeParse({ document_type: 'NUEVO', document_number: '123456' }).success).toBe(true)
     expect(inviteSchema.safeParse({ document_type: 'CC', document_number: '12 34' }).success).toBe(false)
   })
 })

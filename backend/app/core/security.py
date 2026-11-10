@@ -17,9 +17,12 @@ _BASE = {
 }
 _CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
-# Unica respuesta publica y sin datos personales que puede cachearse (la ruta
+# Unicas respuestas publicas y sin datos personales que pueden cachearse (la ruta
 # fija su propio `Cache-Control`).
-CACHEABLE_PATHS = ("/api/v1/account/password-policy",)
+CACHEABLE_PATHS = (
+    "/api/v1/account/password-policy",
+    "/api/v1/document-types",
+)
 
 
 class SecurityHeadersMiddleware:

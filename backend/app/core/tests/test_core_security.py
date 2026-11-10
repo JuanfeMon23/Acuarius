@@ -100,6 +100,9 @@ def test_exact_api_surface():
         "/api/v1/family/leave",
         "/api/v1/family/members/{patient_id}",
         "/api/v1/account/password-policy",
+        "/api/v1/catalogs/order-statuses",
+        "/api/v1/catalogs/result-flags",
+        "/api/v1/document-types",
         "/api/v1/settings",
         "/api/v1/settings/{key}/history",
         *(

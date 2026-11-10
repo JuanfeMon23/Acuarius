@@ -19,6 +19,10 @@
 
       <template v-else-if="detail">
         <UiAlert v-if="downloadError" variant="danger" :message="downloadError" />
+        <div v-if="resultFlags.error.value" class="space-y-2">
+          <UiAlert variant="warning" title="No pudimos cargar las marcas de los resultados" :message="resultFlags.error.value" />
+          <UiButton variant="secondary" size="sm" @click="resultFlags.load()">Intentar de nuevo</UiButton>
+        </div>
         <p v-if="!detail.tests.length" class="py-6 text-center text-text-muted">Esta orden no tiene pruebas con resultados.</p>
 
         <section v-for="test in detail.tests" :key="test.code" class="space-y-2" :aria-labelledby="`test-${test.code}`">
@@ -34,7 +38,7 @@
               </div>
               <p class="flex flex-wrap items-center gap-2 text-sm sm:justify-end">
                 <span class="font-semibold" data-testid="result-value">{{ displayValue(row) }}</span>
-                <UiStatusBadge v-if="flagInfo(row.flag)" :variant="flagInfo(row.flag)!.tone" :label="flagInfo(row.flag)!.label" />
+                <UiStatusBadge v-if="flagOf(row.flag)" :variant="flagOf(row.flag)!.tone" :label="flagOf(row.flag)!.label" />
               </p>
             </li>
           </ul>
@@ -69,6 +73,9 @@ defineProps<{
   downloadError: string | null
   hasPdf: boolean
 }>()
+
+const resultFlags = useResultFlags()
+const flagOf = (flag: string | null | undefined) => flagInfo(flag, resultFlags.flags.value)
 
 const emit = defineEmits<{ close: [], retry: [], download: [orderNumber: string] }>()
 

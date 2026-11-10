@@ -17,6 +17,8 @@ from app.core.leo import auth
 from app.core.security import SecurityHeadersMiddleware
 from app.core.service_client import close_service_clients
 from app.modules.account.router import router as account_router
+from app.modules.catalogs.router import router as catalogs_router
+from app.modules.document_types.router import router as document_types_router
 from app.modules.family.router import router as family_router
 from app.modules.results.router import router as results_router
 from app.modules.settings.router import router as settings_router
@@ -62,5 +64,7 @@ app.include_router(leo_router(auth))  # /auth/login /callback /me /activity /log
 
 app.include_router(account_router, prefix="/api/v1/account")
 app.include_router(results_router, prefix="/api/v1/results")
+app.include_router(catalogs_router, prefix="/api/v1/catalogs")
+app.include_router(document_types_router, prefix="/api/v1/document-types")
 app.include_router(family_router, prefix="/api/v1/family")
 app.include_router(settings_router, prefix="/api/v1/settings")

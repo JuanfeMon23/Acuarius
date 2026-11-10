@@ -9,7 +9,9 @@
 --                      que NO tiene DELETE), USAGE/SELECT en las secuencias.
 --                      Sin DDL, sin TRUNCATE, sin acceso a alembic_version;
 --                      sobre settings_history (append-only por trigger) solo
---                      SELECT e INSERT. Sin superusuario.
+--                      SELECT e INSERT; sobre los catalogos (family_*_statuses,
+--                      activation_recovery_reasons) solo SELECT: los edita el
+--                      migrator (migracion). Sin superusuario.
 --
 -- Correr como superusuario (o un rol que pueda crear roles y cambiar duenios),
 -- conectado a la BD de Acuarius:
@@ -86,13 +88,28 @@ GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO acuarius_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO acuarius_app;
 
 -- Excepciones: historial de ajustes append-only (solo leer y agregar) y la
--- tabla de control de Alembic (la API no la necesita).
+-- tabla de control de Alembic (la API no la necesita); los catalogos de estado
+-- son de solo lectura para la app.
 DO $$
+DECLARE
+    catalog record;
 BEGIN
     IF to_regclass('public.settings_history') IS NOT NULL THEN
         REVOKE ALL ON TABLE public.settings_history FROM acuarius_app;
         GRANT SELECT, INSERT ON TABLE public.settings_history TO acuarius_app;
     END IF;
+    FOR catalog IN
+        SELECT unnest(ARRAY[
+            'family_membership_statuses',
+            'family_invitation_statuses',
+            'activation_recovery_reasons'
+        ]) AS name
+    LOOP
+        IF to_regclass('public.' || catalog.name) IS NOT NULL THEN
+            EXECUTE format('REVOKE ALL ON TABLE public.%I FROM acuarius_app', catalog.name);
+            EXECUTE format('GRANT SELECT ON TABLE public.%I TO acuarius_app', catalog.name);
+        END IF;
+    END LOOP;
     IF to_regclass('public.alembic_version') IS NOT NULL THEN
         REVOKE ALL ON TABLE public.alembic_version FROM acuarius_app;
     END IF;

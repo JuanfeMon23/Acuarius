@@ -10,6 +10,7 @@ from fastapi import APIRouter, Request, Response
 from sqlalchemy.exc import IntegrityError
 
 from app.core import audit, rate_limit, runtime_settings
+from app.core.document_types import DocumentTypesDep
 from app.core.exceptions import ConflictError
 from app.core.permissions import (
     FAMILY_INVITE,
@@ -83,11 +84,16 @@ async def invite(
     session: Session,
     current_patient: CurrentPatient,
     user: CanInviteFamily,
+    document_types: DocumentTypesDep,
 ) -> InviteOutput:
     ip = _ip(request)
     await _check_invite_rate(current_patient.id, ip)
     await service.invite(
-        session, current_patient, body.document_type, body.document_number
+        session,
+        current_patient,
+        body.document_type,
+        body.document_number,
+        document_types,
     )
     await _commit(session)
     # Auditoria SIN el documento consultado ni si la persona existe.

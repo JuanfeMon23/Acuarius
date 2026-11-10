@@ -240,6 +240,27 @@ async def test_settings_sin_delete_y_su_historial_solo_select_e_insert(
 
 
 @pytest.mark.parametrize(
+    "table",
+    [
+        "family_membership_statuses",
+        "family_invitation_statuses",
+        "activation_recovery_reasons",
+    ],
+)
+async def test_catalogos_son_de_solo_lectura_para_la_app(roles_db, table: str) -> None:
+    assert await _sqlstate(roles_db, "acuarius_app", f"SELECT * FROM {table}") is None
+    for sql in (
+        f"INSERT INTO {table} (code, name) VALUES ('intruso', 'Intruso')",
+        f"UPDATE {table} SET is_active = false",
+        f"DELETE FROM {table}",
+        f"TRUNCATE {table}",
+    ):
+        assert (
+            await _sqlstate(roles_db, "acuarius_app", sql) == INSUFFICIENT_PRIVILEGE
+        ), sql
+
+
+@pytest.mark.parametrize(
     "sql",
     [
         "DROP TABLE patients",

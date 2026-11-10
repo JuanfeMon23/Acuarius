@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import runtime_settings
+from app.core.document_types import DocumentTypes
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
 from app.modules.account.models import Patient
 from app.modules.family.models import (
@@ -114,9 +115,12 @@ async def invite(
     current_patient: Patient,
     document_type: str,
     document_number: str,
+    document_types: DocumentTypes,
 ) -> uuid.UUID | None:
     """Devuelve el id de la invitacion creada, o `None` si no se creo por una
     causa que NO debe distinguirse para el cliente (la respuesta es neutra)."""
+    # El tipo sale del catalogo de Leo: 422 si no existe o esta inactivo.
+    document_type = await document_types.require_active(document_type)
     await expire_stale(session, current_patient)
     mine = await my_membership(session, current_patient.id)
     if mine is None:
@@ -157,7 +161,7 @@ async def invite(
     invitee = (
         await session.execute(
             select(Patient).where(
-                Patient.document_type == document_type.upper(),
+                Patient.document_type == document_type,
                 Patient.document_number == document_number,
             )
         )
