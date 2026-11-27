@@ -1,0 +1,67 @@
+name: acuarius
+
+services:
+  db:
+    image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    env_file: .env.docker
+    # La BD solo necesita el superusuario; las credenciales de la app no entran.
+    environment:
+      ACUARIUS_APP_PASSWORD:
+      ACUARIUS_MIGRATOR_PASSWORD:
+      DATABASE_URL:
+      MIGRATION_DATABASE_URL:
+      APP_CLIENT_SECRET:
+    volumes: [db-data:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+    ports: ["127.0.0.1:5446:5432"]
+
+  migrate:
+    image: acuarius-api
+    build: { context: ./backend }
+    env_file: .env.docker
+    # Roles de BD (db_roles.sql) -> alembic -> roles otra vez; ver docker/migrate.py.
+    command: ["python", "/docker/migrate.py"]
+    volumes:
+      - ./docker/migrate.py:/docker/migrate.py:ro
+      - ./backend/deploy/db_roles.sql:/deploy/db_roles.sql:ro
+    depends_on: { db: { condition: service_healthy } }
+    restart: "no"
+
+  api:
+    image: acuarius-api
+    build: { context: ./backend }
+    env_file: .env.docker
+    # La API corre como acuarius_app: no ve credenciales de superusuario ni del migrador.
+    environment:
+      POSTGRES_PASSWORD:
+      ACUARIUS_APP_PASSWORD:
+      ACUARIUS_MIGRATOR_PASSWORD:
+      MIGRATION_DATABASE_URL:
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    ports: ["127.0.0.1:8200:8200"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    read_only: true
+    tmpfs: [/tmp]
+
+  web:
+    image: acuarius-web
+    build: { context: ./frontend }
+    env_file: .env.docker
+    # El frontend solo necesita NUXT_*; ningun secreto de BD ni del cliente de Leo.
+    environment:
+      POSTGRES_PASSWORD:
+      ACUARIUS_APP_PASSWORD:
+      ACUARIUS_MIGRATOR_PASSWORD:
+      DATABASE_URL:
+      MIGRATION_DATABASE_URL:
+      APP_CLIENT_SECRET:
+    depends_on: { api: { condition: service_healthy } }
+    ports: ["127.0.0.1:3300:3300"]
+    read_only: true
+    tmpfs: [/tmp]
+
+volumes:
+  db-data:
