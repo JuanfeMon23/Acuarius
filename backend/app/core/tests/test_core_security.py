@@ -84,6 +84,7 @@ async def test_cors_is_closed(client):
 def test_exact_api_surface():
     paths = {path for path in app.openapi()["paths"] if path.startswith("/api")}
     assert paths == {
+        "/api/v1/health",
         "/api/v1/account/activate",
         "/api/v1/account/me",
         "/api/v1/account/profile",

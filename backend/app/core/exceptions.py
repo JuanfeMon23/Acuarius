@@ -53,6 +53,13 @@ class UpstreamError(AppError):
     code = "upstream_unavailable"
 
 
+class DatabaseUnavailableError(AppError):
+    """La base de datos no responde (sonda de salud)."""
+
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "database_unavailable"
+
+
 def body(code: str, message: str, details) -> dict:
     return {"code": code, "message": message, "details": details}
 

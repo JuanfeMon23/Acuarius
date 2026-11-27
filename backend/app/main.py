@@ -13,6 +13,7 @@ from app.core import (
 )
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
+from app.core.health import health_router
 from app.core.leo import auth
 from app.core.security import SecurityHeadersMiddleware
 from app.core.service_client import close_service_clients
@@ -62,6 +63,7 @@ register_exception_handlers(app)
 auth.install(app)  # errores de Leo con el formato {code, message, details}
 app.include_router(leo_router(auth))  # /auth/login /callback /me /activity /logout
 
+app.include_router(health_router, prefix="/api/v1")
 app.include_router(account_router, prefix="/api/v1/account")
 app.include_router(results_router, prefix="/api/v1/results")
 app.include_router(catalogs_router, prefix="/api/v1/catalogs")
