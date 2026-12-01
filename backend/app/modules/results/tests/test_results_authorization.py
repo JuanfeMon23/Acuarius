@@ -215,4 +215,5 @@ async def test_page_size_cap_comes_from_settings(client, session, leo, setting):
         response.status_code == 422
         and response.json()["details"][0]["field"] == "page_size"
     )
+    assert response.json()["details"][0]["max"] == 20
     assert (await client.get(API, params={"page_size": 20})).status_code == 200

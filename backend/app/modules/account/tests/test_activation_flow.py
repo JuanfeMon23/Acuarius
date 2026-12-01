@@ -174,7 +174,7 @@ async def test_recovery_persist_failure_still_returns_reference(
     client, leo_users, monkeypatch, caplog
 ):
     from app.main import app
-    from app.modules.account.router import get_recovery_sessions
+    from app.modules.account.deps import get_recovery_sessions
 
     def broken():
         raise RuntimeError("db down")
@@ -212,7 +212,9 @@ async def test_rate_limit_per_document_across_ips(client, monkeypatch):
     statuses = []
     for i in range(17):
         monkeypatch.setattr(
-            account_router, "_client_ip", lambda _req, i=i: f"198.51.100.{i}"
+            account_router,
+            "client_ip",
+            lambda _req, _default=None, i=i: f"198.51.100.{i}",
         )
         statuses.append((await client.post(URL, json=bad)).status_code)
     assert statuses[:15] == [400] * 15 and statuses[15:] == [429, 429]

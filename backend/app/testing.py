@@ -29,8 +29,8 @@ from app.core.leo import auth
 from app.core.leo import catalog as leo_catalog
 from app.core.service_client import ServiceClient
 from app.main import app
+from app.modules.account.deps import get_recovery_sessions
 from app.modules.account.leo_users import LeoUsers, get_leo_users
-from app.modules.account.router import get_recovery_sessions
 
 
 @dataclass

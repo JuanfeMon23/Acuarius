@@ -6,7 +6,7 @@ from sqlalchemy import text
 from app.core import permissions as perms
 from app.core import runtime_settings
 from app.core.database import engine
-from app.modules.settings.router import UPDATE_TAG
+from app.modules.settings.service import UPDATE_TAG
 
 API = "/api/v1/settings"
 PLAIN = "family.max_pending_per_group"
